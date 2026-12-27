@@ -20,6 +20,9 @@ if (!defined('APP_ROOT')) {
     define('APP_ROOT', dirname(__DIR__));
 }
 
+require_once APP_ROOT . '/src/Installer.php';
+Installer::redirectIfNeeded();
+
 if (!defined('APP_STORAGE')) {
     define('APP_STORAGE', APP_ROOT . '/storage');
 }

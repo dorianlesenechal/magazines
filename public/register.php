@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/Db.php';
 require_once __DIR__ . '/../src/Settings.php';
 require_once __DIR__ . '/../src/Csrf.php';

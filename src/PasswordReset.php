@@ -14,18 +14,18 @@ require_once __DIR__ . '/Mailer.php';
 final class PasswordReset
 {
     private const TTL_MINUTES = 15;
+    public const GENERIC_RESPONSE = 'If an account matches that email address, a password reset link has been sent.';
 
     /**
      * Issues a reset link if the email matches a user and no request was made
-     * for that user in the last 15 minutes. Returns nothing so the caller
-     * cannot reveal whether an account exists. Call it after the HTTP response
-     * has been sent (see public/forgot.php) so timing does not reveal it either.
+     * for that user in the last 15 minutes. Always returns the same message so
+     * the caller cannot reveal whether an account exists.
      */
-    public static function request(string $email): void
+    public static function request(string $email): string
     {
         $email = strtolower(trim($email));
         if ($email === '' || strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            return;
+            return self::GENERIC_RESPONSE;
         }
 
         $pdo = Db::pdo();
@@ -34,7 +34,7 @@ final class PasswordReset
         $stmt->execute([$email]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($user === false) {
-            return;
+            return self::GENERIC_RESPONSE;
         }
 
         $userId = (int) $user['id'];
@@ -47,7 +47,7 @@ final class PasswordReset
         );
         $stmt->execute([$userId]);
         if ($stmt->fetchColumn() !== false) {
-            return;
+            return self::GENERIC_RESPONSE;
         }
 
         // Housekeeping: remove expired tokens when issuing a new one.
@@ -78,18 +78,20 @@ final class PasswordReset
             // Roll back the unusable token; log without the token or link.
             $pdo->prepare('DELETE FROM password_resets WHERE id = ?')->execute([$resetId]);
             error_log('Password reset mail failed for user ID ' . $userId . ': ' . $e->getMessage());
-            return;
+            return self::GENERIC_RESPONSE;
         }
 
         $stmt = $pdo->prepare('INSERT INTO reset_requests (user_id, requested_at) VALUES (?, NOW())');
         $stmt->execute([$userId]);
+
+        return self::GENERIC_RESPONSE;
     }
 
     /**
      * Returns the password_resets row for a usable token (unused, unexpired,
      * hash matches), or null. Does not modify anything.
      */
-    public static function findUsable(string $rawToken): ?array
+    public static function findUsable(string $rawToken, ?Closure $clock = null): ?array
     {
         if (!self::isWellFormed($rawToken)) {
             return null;
@@ -98,10 +100,10 @@ final class PasswordReset
         $hash = hash('sha256', $rawToken);
         $stmt = Db::pdo()->prepare(
             'SELECT id, user_id, token_hash FROM password_resets
-             WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW()
+             WHERE token_hash = ? AND used_at IS NULL AND expires_at > COALESCE(?, NOW())
              LIMIT 1'
         );
-        $stmt->execute([$hash]);
+        $stmt->execute([$hash, self::now($clock)]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($row === false || !hash_equals((string) $row['token_hash'], $hash)) {
@@ -116,7 +118,7 @@ final class PasswordReset
      * before the password changes, inside one transaction, so it can be
      * used only once even under concurrent requests.
      */
-    public static function reset(string $rawToken, string $newPassword): bool
+    public static function reset(string $rawToken, string $newPassword, ?Closure $clock = null): bool
     {
         if (!Auth::isValidPassword($newPassword)) {
             return false;
@@ -128,15 +130,16 @@ final class PasswordReset
 
         $hash = hash('sha256', $rawToken);
         $pdo = Db::pdo();
+        $now = self::now($clock);
 
         $pdo->beginTransaction();
         try {
             $stmt = $pdo->prepare(
                 'SELECT id, user_id, token_hash FROM password_resets
-                 WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW()
+                 WHERE token_hash = ? AND used_at IS NULL AND expires_at > COALESCE(?, NOW())
                  LIMIT 1 FOR UPDATE'
             );
-            $stmt->execute([$hash]);
+            $stmt->execute([$hash, $now]);
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if ($row === false || !hash_equals((string) $row['token_hash'], $hash)) {
@@ -144,8 +147,8 @@ final class PasswordReset
                 return false;
             }
 
-            $mark = $pdo->prepare('UPDATE password_resets SET used_at = NOW() WHERE id = ? AND used_at IS NULL');
-            $mark->execute([(int) $row['id']]);
+            $mark = $pdo->prepare('UPDATE password_resets SET used_at = COALESCE(?, NOW()) WHERE id = ? AND used_at IS NULL');
+            $mark->execute([$now, (int) $row['id']]);
             if ($mark->rowCount() !== 1) {
                 $pdo->rollBack();
                 return false;
@@ -178,5 +181,15 @@ final class PasswordReset
     private static function isWellFormed(string $rawToken): bool
     {
         return preg_match('/^[a-f0-9]{64}$/', $rawToken) === 1;
+    }
+
+    private static function now(?Closure $clock): ?string
+    {
+        if ($clock === null) {
+            return null;
+        }
+
+        $now = $clock();
+        return $now->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
     }
 }

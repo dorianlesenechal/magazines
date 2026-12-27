@@ -13,15 +13,10 @@ Personal-use PDF newspaper and magazine reader.
 
 1. Clone the repository.
 2. Run `composer install --no-dev --optimize-autoloader`.
-3. Copy `.env.example` to `.env`.
-4. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `APP_KEY`, `APP_BASE_URL`, and upload settings in `.env`.
-5. Generate `APP_KEY` with:
-   `php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'`
-6. Create the database and import `database/schema.sql`:
-   `mariadb -u USER -p DATABASE < database/schema.sql`
-7. Point the web server document root to `public/`.
-8. Create a user by enabling registration, registering the first account (it becomes admin), then disabling registration if desired.
-9. Confirm `storage/` is not reachable through the web server.
+3. Point the web server document root to `public/`. Ensure the application directory can be written by PHP during initial setup so the installer can create `.env`.
+4. Visit the site. The first-run setup page asks for MariaDB connection details, the site URL, and the first administrator account. It creates the database if the account has permission, installs the schema from `database/schema.sql`, generates `APP_KEY`, and writes `.env` outside the web root.
+5. On shared hosting, create the database and database user in the hosting control panel first if the account cannot create databases. Give that user permission to create tables.
+6. After setup, confirm `storage/` is not reachable through the web server.
 
 ## Configuration
 

@@ -35,6 +35,8 @@ final class Auth
     private const SESSION_USER_KEY = 'auth_user_id';
     private const ADMIN_BOOTSTRAP_LOCK = 'register_admin_bootstrap';
 
+    private static ?string $dummyHash = null;
+
     /**
      * Starts the session. Cookie flags (HttpOnly, SameSite=Lax, Secure when
      * APP_BASE_URL is https) and strict mode come from the ini settings in

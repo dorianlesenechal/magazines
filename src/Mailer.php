@@ -97,7 +97,7 @@ final class Mailer
         $mail->Host = $host;
         $mail->Port = $port;
         $mail->Timeout = self::TIMEOUT_SECONDS;
-        $mail->SMTPAuth = true;
+        $mail->SMTPAuth = $user !== '';
         $mail->Username = $user;
         $mail->Password = $password;
 

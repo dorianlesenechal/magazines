@@ -72,7 +72,6 @@ final class Uploads
             return ['items' => [], 'errors' => ['Storage directory is not writable.']];
         }
 
-        $finfo = new finfo(FILEINFO_MIME_TYPE);
         $limit = self::maxBytes();
         $items = [];
         $errors = [];
@@ -91,22 +90,14 @@ final class Uploads
                 $errors[] = "{$name}: not a valid upload.";
                 continue;
             }
-            if ($size <= 0 || $size > $limit) {
-                $errors[] = sprintf('%s: file must be between 1 byte and %d MB.', $name, intdiv($limit, 1048576));
-                continue;
-            }
-            if ($finfo->file($tmp) !== 'application/pdf') {
-                $errors[] = "{$name}: not a PDF (MIME type check failed).";
-                continue;
-            }
-
-            $fh = fopen($tmp, 'rb');
-            $magic = $fh !== false ? fread($fh, 5) : false;
-            if ($fh !== false) {
-                fclose($fh);
-            }
-            if ($magic !== self::PDF_MAGIC) {
-                $errors[] = "{$name}: not a PDF (signature check failed).";
+            $validationError = self::validatePdfFile($tmp);
+            if ($validationError !== null) {
+                $errors[] = match ($validationError) {
+                    'size' => sprintf('%s: file must be between 1 byte and %d MB.', $name, intdiv($limit, 1048576)),
+                    'mime' => "{$name}: not a PDF (MIME type check failed).",
+                    'signature' => "{$name}: not a PDF (signature check failed).",
+                    default => "{$name}: could not be read.",
+                };
                 continue;
             }
 
@@ -130,6 +121,35 @@ final class Uploads
         }
 
         return ['items' => $items, 'errors' => $errors];
+    }
+
+    /**
+     * Returns null for a valid PDF or a validation category for an invalid file.
+     */
+    public static function validatePdfFile(string $path): ?string
+    {
+        if (!is_file($path) || !is_readable($path)) {
+            return 'unreadable';
+        }
+
+        $size = filesize($path);
+        if ($size === false || $size <= 0 || $size > self::maxBytes()) {
+            return 'size';
+        }
+
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        if ($finfo->file($path) !== 'application/pdf') {
+            return 'mime';
+        }
+
+        $fh = fopen($path, 'rb');
+        if ($fh === false) {
+            return 'unreadable';
+        }
+        $magic = fread($fh, 5);
+        fclose($fh);
+
+        return $magic === self::PDF_MAGIC ? null : 'signature';
     }
 
     /**

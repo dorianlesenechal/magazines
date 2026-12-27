@@ -7,6 +7,7 @@ uploads/
 
 # Dependencies
 vendor/
+.phpunit.cache/
 
 # OS and editor
 .DS_Store

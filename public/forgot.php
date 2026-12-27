@@ -16,14 +16,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     try {
-        PasswordReset::request((string) ($_POST['email'] ?? ''));
+        $message = PasswordReset::request((string) ($_POST['email'] ?? ''));
     } catch (Throwable $e) {
         // Log only the error class; never the address or any token.
         error_log('Forgot-password failure: ' . $e::class);
+        $message = FORGOT_MESSAGE;
     }
 
     // Always the same response, whatever the outcome.
-    $message = FORGOT_MESSAGE;
 }
 ?>
 <!doctype html>

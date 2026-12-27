@@ -7,6 +7,9 @@ declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));
 
+require_once APP_ROOT . '/src/Installer.php';
+Installer::redirectIfNeeded();
+
 ini_set('display_errors', '0');
 error_reporting(E_ALL);
 
