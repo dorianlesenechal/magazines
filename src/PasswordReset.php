@@ -1,24 +1,25 @@
 <?php
 declare(strict_types=1);
 
-namespace App;
-
-use PDO;
-use Throwable;
-
 /**
  * Password reset workflow: issuing single-use, hashed, 15-minute tokens
  * and consuming them. Tokens are never logged or returned to callers.
+ * Global namespace, like the other src/ classes.
  */
+
+require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/Db.php';
+require_once __DIR__ . '/Mailer.php';
+
 final class PasswordReset
 {
     private const TTL_MINUTES = 15;
-    private const MIN_PASSWORD_LENGTH = 8;
 
     /**
      * Issues a reset link if the email matches a user and no request was made
      * for that user in the last 15 minutes. Returns nothing so the caller
-     * cannot reveal whether an account exists.
+     * cannot reveal whether an account exists. Call it after the HTTP response
+     * has been sent (see public/forgot.php) so timing does not reveal it either.
      */
     public static function request(string $email): void
     {
@@ -62,16 +63,17 @@ final class PasswordReset
         $stmt->execute([$userId, $tokenHash]);
         $resetId = (int) $pdo->lastInsertId();
 
-        $baseUrl = rtrim((string) getenv('APP_BASE_URL'), '/');
-        $link = $baseUrl . '/reset?token=' . $rawToken;
+        // APP_BASE_URL is defined by src/bootstrap.php (trailing slash already removed).
+        $link = APP_BASE_URL . '/reset?token=' . $rawToken;
 
-        $body = "A password reset was requested for your account.\n\n"
-            . "Reset your password (link valid for " . self::TTL_MINUTES . " minutes, single use):\n"
+        $text = "A password reset was requested for your account.\n\n"
+            . 'Reset your password (link valid for ' . self::TTL_MINUTES . " minutes, single use):\n"
             . $link . "\n\n"
-            . "If you did not request this, you can ignore this email.";
+            . 'If you did not request this, you can ignore this email.';
+        $html = '<p>' . nl2br(htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false) . '</p>';
 
         try {
-            Mailer::send($user['email'], 'Reset your password', $body);
+            (new Mailer())->send($user['email'], 'Reset your password', $html, $text);
         } catch (Throwable $e) {
             // Roll back the unusable token; log without the token or link.
             $pdo->prepare('DELETE FROM password_resets WHERE id = ?')->execute([$resetId]);
@@ -116,7 +118,7 @@ final class PasswordReset
      */
     public static function reset(string $rawToken, string $newPassword): bool
     {
-        if (strlen($newPassword) < self::MIN_PASSWORD_LENGTH) {
+        if (!Auth::isValidPassword($newPassword)) {
             return false;
         }
 
@@ -162,9 +164,15 @@ final class PasswordReset
         }
     }
 
+    /** Shared password policy (see Auth). */
     public static function minPasswordLength(): int
     {
-        return self::MIN_PASSWORD_LENGTH;
+        return Auth::minPasswordLength();
+    }
+
+    public static function maxPasswordBytes(): int
+    {
+        return Auth::maxPasswordBytes();
     }
 
     private static function isWellFormed(string $rawToken): bool
