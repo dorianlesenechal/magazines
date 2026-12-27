@@ -74,12 +74,14 @@ function parsePdfDate(raw) {
 
 async function readMetadata(file) {
     const empty = { title: '', author: '', issue_date: '', page_count: 0, cover: '' };
+    let loadingTask = null;
     let doc = null;
     try {
-        doc = await pdfjsLib.getDocument({
+        loadingTask = pdfjsLib.getDocument({
             data: new Uint8Array(await file.arrayBuffer()),
             isImageDecoderSupported: false,
-        }).promise;
+        });
+        doc = await loadingTask.promise;
         const metadata = { ...empty, page_count: doc.numPages };
         try {
             const { info } = await doc.getMetadata();
@@ -120,7 +122,7 @@ async function readMetadata(file) {
         console.warn(`Metadata unavailable for ${file.name}`, err);
         return empty;
     } finally {
-        if (doc) await doc.destroy();
+        if (loadingTask) await loadingTask.destroy();
     }
 }
 
