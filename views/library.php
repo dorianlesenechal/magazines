@@ -1,0 +1,106 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Library: filterable issue list with query-string filters.
+ * Expects: $issues, $publications (id, name), $statuses (value => label),
+ *          $filters (publication, status, subscriber, out_of_print).
+ * Body only. The app layout wraps this output.
+ */
+
+/** @var list<array<string, mixed>> $issues */
+/** @var list<array{id: int, name: string}> $publications */
+/** @var array<string, string> $statuses */
+/** @var array{publication: ?int, status: string, subscriber: ?int, out_of_print: ?int} $filters */
+
+$e = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$formatDate = static fn(string $date): string => (new DateTimeImmutable($date))->format('j M Y');
+
+// Yes/No select options map to 1/0 in the query string. Empty means "any".
+$yesNo = static fn(?int $value, int $expected): string => $value === $expected ? ' selected' : '';
+$hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
+    || $filters['subscriber'] !== null || $filters['out_of_print'] !== null;
+?>
+<section class="page-header">
+    <h1 class="page-title">Library</h1>
+</section>
+
+<form class="filters" method="get">
+    <div class="field">
+        <label class="field__label" for="filter-publication">Publication</label>
+        <select class="select" id="filter-publication" name="publication">
+            <option value="">All publications</option>
+            <?php foreach ($publications as $publication): ?>
+                <option value="<?= $e($publication['id']) ?>"<?= $filters['publication'] === (int) $publication['id'] ? ' selected' : '' ?>>
+                    <?= $e($publication['name']) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+    </div>
+
+    <div class="field">
+        <label class="field__label" for="filter-status">Status</label>
+        <select class="select" id="filter-status" name="status">
+            <option value="">All statuses</option>
+            <?php foreach ($statuses as $value => $label): ?>
+                <option value="<?= $e($value) ?>"<?= $filters['status'] === $value ? ' selected' : '' ?>>
+                    <?= $e($label) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+    </div>
+
+    <div class="field">
+        <label class="field__label" for="filter-subscriber">Subscriber</label>
+        <select class="select" id="filter-subscriber" name="subscriber">
+            <option value="">Any</option>
+            <option value="1"<?= $yesNo($filters['subscriber'], 1) ?>>Yes</option>
+            <option value="0"<?= $yesNo($filters['subscriber'], 0) ?>>No</option>
+        </select>
+    </div>
+
+    <div class="field">
+        <label class="field__label" for="filter-out-of-print">Out of print</label>
+        <select class="select" id="filter-out-of-print" name="out_of_print">
+            <option value="">Any</option>
+            <option value="1"<?= $yesNo($filters['out_of_print'], 1) ?>>Yes</option>
+            <option value="0"<?= $yesNo($filters['out_of_print'], 0) ?>>No</option>
+        </select>
+    </div>
+
+    <div class="filters__actions">
+        <button class="btn btn--primary" type="submit">Apply</button>
+        <?php if ($hasFilters): ?>
+            <a class="btn btn--ghost" href="?">Clear</a>
+        <?php endif; ?>
+    </div>
+</form>
+
+<?php if ($issues === []): ?>
+    <div class="empty-state">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        <p>No issues match these filters.</p>
+    </div>
+<?php else: ?>
+    <ul class="kiosk-grid" role="list">
+        <?php foreach ($issues as $issue): ?>
+            <li>
+                <a class="card" href="<?= $e($issue['detail_url']) ?>">
+                    <div class="card__cover">
+                        <?php if (!empty($issue['cover_url'])): ?>
+                            <img src="<?= $e($issue['cover_url']) ?>" alt="" loading="lazy">
+                        <?php else: ?>
+                            <svg class="icon icon--fallback" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                        <?php endif; ?>
+                    </div>
+                    <div class="card__body">
+                        <span class="badge badge--<?= $e($issue['status']) ?>"><?= $e($issue['status_label']) ?></span>
+                        <p class="card__publication"><?= $e($issue['publication_name']) ?></p>
+                        <p class="card__title"><?= $e($issue['title'] ?: $issue['issue_number']) ?></p>
+                        <p class="card__meta"><?= $e($formatDate((string) $issue['issue_date'])) ?></p>
+                    </div>
+                </a>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+<?php endif; ?>
