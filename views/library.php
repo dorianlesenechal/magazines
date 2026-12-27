@@ -106,7 +106,8 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
     <ul class="kiosk-grid library-grid<?= $view === 'list' ? ' library-grid--list' : '' ?>" role="list">
         <?php foreach ($issues as $issue): ?>
             <li>
-                <a class="library-book" href="<?= $e($issue['detail_url']) ?>">
+                <div class="library-book">
+                    <a class="library-book__cover-link" href="<?= $e($issue['detail_url']) ?>" aria-label="Read <?= $e($issue['title'] ?: $issue['issue_number']) ?>">
                     <span class="library-book__cover">
                         <?php if (!empty($issue['cover_url'])): ?>
                             <img src="<?= $e($issue['cover_url']) ?>" alt="" loading="lazy">
@@ -114,10 +115,11 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
                             <span class="book-cover-placeholder" aria-hidden="true"><?= $e($issue['publication_name']) ?></span>
                         <?php endif; ?>
                     </span>
-                    <span class="library-book__title"><?= $e($issue['title'] ?: $issue['issue_number']) ?></span>
-                    <span class="library-book__meta"><?= $e($issue['publication_name']) ?> · <?= $e($issue['date_label']) ?></span>
+                    </a>
+                    <a class="library-book__title library-book__title-link" href="<?= $e($issue['detail_url']) ?>"><?= $e($issue['title'] ?: $issue['issue_number']) ?></a>
+                    <span class="library-book__meta"><a class="library-book__publication" href="<?= $e($issue['publication_url']) ?>"><?= $e($issue['publication_name']) ?></a> · <?= $e($issue['date_label']) ?></span>
                     <span class="badge badge--<?= $e($issue['status']) ?>"><?= $e($issue['status_label']) ?></span>
-                </a>
+                </div>
             </li>
         <?php endforeach; ?>
     </ul>

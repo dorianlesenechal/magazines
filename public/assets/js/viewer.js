@@ -23,6 +23,9 @@ const btnZoomOut = document.getElementById('btn-zoom-out');
 const btnFit = document.getElementById('btn-fit');
 const btnStatus = document.getElementById('btn-status');
 const statusLabel = document.getElementById('status-label');
+const btnThumbnails = document.getElementById('btn-thumbnails');
+const thumbnailPanel = document.getElementById('page-thumbnails');
+const thumbnailList = document.getElementById('thumbnail-list');
 
 const cfg = {
     issueId: Number(root.dataset.issueId),
@@ -45,6 +48,7 @@ const view = {
     saveTimer: null,
     lastSavedPage: 0,
     status: cfg.status,
+    thumbnailObserver: null,
 };
 
 // ---------- Networking ----------
@@ -116,9 +120,69 @@ function updateControls() {
     btnPrev.disabled = view.page <= 1;
     btnNext.disabled = view.page >= total;
     btnFit.setAttribute('aria-pressed', String(view.fitWidth));
+    thumbnailList.querySelectorAll('.viewer-thumbnail').forEach((thumbnail) => {
+        const selected = Number(thumbnail.dataset.page) === view.page;
+        thumbnail.classList.toggle('is-current', selected);
+        if (selected) {
+            thumbnail.setAttribute('aria-current', 'page');
+        } else {
+            thumbnail.removeAttribute('aria-current');
+        }
+    });
 }
 
 // ---------- Rendering ----------
+
+function createPageThumbnails() {
+    if ('IntersectionObserver' in window) {
+        view.thumbnailObserver = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (!entry.isIntersecting) return;
+                view.thumbnailObserver.unobserve(entry.target);
+                renderThumbnail(entry.target);
+            });
+        }, { root: thumbnailList, rootMargin: '120px' });
+    }
+
+    for (let pageNumber = 1; pageNumber <= view.numPages; pageNumber += 1) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'viewer-thumbnail';
+        button.dataset.page = String(pageNumber);
+        button.setAttribute('aria-label', `Go to page ${pageNumber}`);
+        button.innerHTML = `<canvas aria-hidden="true"></canvas><span>Page ${pageNumber}</span>`;
+        button.addEventListener('click', () => {
+            if (!view.thumbnailObserver) renderThumbnail(button);
+            goTo(pageNumber);
+        });
+        thumbnailList.append(button);
+        view.thumbnailObserver?.observe(button);
+    }
+
+    updateControls();
+}
+
+async function renderThumbnail(button) {
+    const pageNumber = Number(button.dataset.page);
+    const thumbCanvas = button.querySelector('canvas');
+    if (!thumbCanvas || !view.pdf) return;
+
+    try {
+        const page = await view.pdf.getPage(pageNumber);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: 104 / base.width });
+        const context = thumbCanvas.getContext('2d');
+        thumbCanvas.width = Math.ceil(viewport.width);
+        thumbCanvas.height = Math.ceil(viewport.height);
+        await page.render({ canvasContext: context, viewport }).promise;
+    } catch (err) {
+        console.error(err);
+        const message = document.createElement('span');
+        message.className = 'viewer-thumbnail__error';
+        message.textContent = 'Preview unavailable';
+        button.append(message);
+    }
+}
 
 /**
  * Compute the render scale for the current page.
@@ -234,6 +298,15 @@ btnFit.addEventListener('click', () => {
 btnStatus.addEventListener('click', () => {
     setStatus(view.status === 'read' ? 'unread' : 'read');
 });
+btnThumbnails.addEventListener('click', () => {
+    const opening = thumbnailPanel.hidden;
+    thumbnailPanel.hidden = !opening;
+    btnThumbnails.setAttribute('aria-expanded', String(opening));
+    if (opening) {
+        thumbnailPanel.style.top = `${document.querySelector('.viewer__toolbar').getBoundingClientRect().bottom}px`;
+        thumbnailList.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
+    }
+});
 
 const shareCopyButton = document.getElementById('share-copy');
 shareCopyButton?.addEventListener('click', async () => {
@@ -273,6 +346,9 @@ document.addEventListener('keydown', (event) => {
 // Re-fit on viewport resize when in fit-width mode.
 let resizeFrame = null;
 window.addEventListener('resize', () => {
+    if (!thumbnailPanel.hidden) {
+        thumbnailPanel.style.top = `${document.querySelector('.viewer__toolbar').getBoundingClientRect().bottom}px`;
+    }
     if (!view.fitWidth || !view.pdf) return;
     cancelAnimationFrame(resizeFrame);
     resizeFrame = requestAnimationFrame(() => renderPage(view.page));
@@ -305,6 +381,7 @@ async function init() {
     view.numPages = view.pdf.numPages;
     view.page = Math.min(Math.max(1, cfg.lastPage), view.numPages);
     view.lastSavedPage = view.page;
+    createPageThumbnails();
     updateControls();
 
     // Mark in progress on first open when still unread.

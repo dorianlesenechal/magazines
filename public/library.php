@@ -53,7 +53,7 @@ if ($outOfPrint !== null) {
     $params['out_of_print'] = $outOfPrint;
 }
 
-$sql = 'SELECT i.id, i.issue_number, i.issue_date, i.title, i.is_special,
+$sql = 'SELECT i.id, i.publication_id, i.issue_number, i.issue_date, i.title, i.is_special,
                p.name AS publication_name, p.periodicity,
                (i.cover_mime IS NOT NULL) AS has_cover,
                COALESCE(s.status, \'unread\') AS status

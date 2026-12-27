@@ -44,7 +44,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
 // Load issue and its publication.
 $stmt = $pdo->prepare(
-    'SELECT i.id, i.issue_number, i.issue_date, i.title, i.page_count,
+    'SELECT i.id, i.publication_id, i.issue_number, i.issue_date, i.title, i.page_count,
             p.name AS publication_name
        FROM issues i
        JOIN publications p ON p.id = i.publication_id
@@ -86,6 +86,7 @@ $shareErrorText = is_array($shareError) && (int) ($shareError['issue_id'] ?? 0) 
     : '';
 $title     = $issue['publication_name'] . ' — ' . $issue['issue_number'];
 $pdfUrl    = $basePath . '/pdf.php?id=' . $issueId;
+$publicationUrl = $basePath . '/publication?id=' . (int) $issue['publication_id'];
 $endpoint  = $basePath . '/api/reading-state.php';
 ?>
 <!doctype html>
@@ -114,7 +115,7 @@ $endpoint  = $basePath . '/api/reading-state.php';
         </a>
 
         <div class="viewer__title">
-            <span class="viewer__pub"><?= htmlspecialchars($issue['publication_name'], ENT_QUOTES, 'UTF-8') ?></span>
+            <a class="viewer__pub" href="<?= htmlspecialchars($publicationUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"><?= htmlspecialchars($issue['publication_name'], ENT_QUOTES, 'UTF-8') ?></a>
             <span class="viewer__issue"><?= htmlspecialchars($issue['issue_number'], ENT_QUOTES, 'UTF-8') ?></span>
         </div>
 
@@ -125,6 +126,9 @@ $endpoint  = $basePath . '/api/reading-state.php';
             <label class="visually-hidden" for="page-input">Page number</label>
             <input class="viewer__page-input" id="page-input" type="number" min="1" value="1" inputmode="numeric">
             <span class="viewer__page-total">of <span id="page-total" aria-live="polite">–</span></span>
+            <button type="button" class="btn btn--icon" id="btn-thumbnails" aria-label="Show page thumbnails" aria-expanded="false" aria-controls="page-thumbnails">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="8" rx="1"/><rect x="14" y="3" width="7" height="8" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            </button>
             <button type="button" class="btn btn--icon" id="btn-next" aria-label="Next page">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
@@ -159,6 +163,11 @@ $endpoint  = $basePath . '/api/reading-state.php';
             </form>
         </details>
     </header>
+
+    <aside class="viewer__thumbnails" id="page-thumbnails" aria-label="Issue pages" hidden>
+        <h2 class="viewer__thumbnails-title">Pages</h2>
+        <div class="viewer__thumbnail-list" id="thumbnail-list"></div>
+    </aside>
 
     <?php if ($createdShareUrl !== '' || $shareErrorText !== ''): ?>
         <section class="viewer-share-result" aria-live="polite">

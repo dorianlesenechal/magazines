@@ -48,4 +48,64 @@ final class ViewTest extends TestCase
         self::assertStringContainsString('href="/viewer.php?id=42"', $output);
         self::assertStringContainsString('12/2026', $output);
     }
+
+    public function testLibraryPublicationNameLinksToPublicationDetails(): void
+    {
+        $output = View::render('library', [
+            'issues' => [[
+                'detail_url' => '/viewer.php?id=12',
+                'publication_url' => '/publication?id=7',
+                'publication_name' => 'Monthly Review',
+                'publication_id' => 7,
+                'cover_url' => null,
+                'title' => 'Winter issue',
+                'issue_number' => '42',
+                'date_label' => '12/2026',
+                'status' => 'unread',
+                'status_label' => 'Unread',
+            ]],
+            'publications' => [],
+            'statuses' => [],
+            'view' => 'grid',
+            'filters' => [
+                'publication' => null,
+                'status' => '',
+                'subscriber' => null,
+                'out_of_print' => null,
+            ],
+        ], false);
+
+        self::assertStringContainsString('href="/publication?id=7"', $output);
+        self::assertStringContainsString('Monthly Review', $output);
+    }
+
+    public function testPublicationPageShowsMetadataAndItsAvailableIssues(): void
+    {
+        $output = View::render('publication', [
+            'publication' => [
+                'name' => 'Monthly Review',
+                'description' => 'A monthly publication.',
+                'periodicity' => 'monthly',
+                'is_subscriber' => 1,
+                'is_out_of_print' => 0,
+                'website' => null,
+            ],
+            'logo' => null,
+            'issues' => [[
+                'detail_url' => '/viewer.php?id=12',
+                'cover_url' => null,
+                'title' => 'Winter issue',
+                'issue_number' => '42',
+                'date_label' => '12/2026',
+                'status' => 'unread',
+                'status_label' => 'Unread',
+            ]],
+        ], false);
+
+        self::assertStringContainsString('A monthly publication.', $output);
+        self::assertStringContainsString('Subscriber', $output);
+        self::assertStringContainsString('Available issues', $output);
+        self::assertStringContainsString('href="/viewer.php?id=12"', $output);
+        self::assertStringContainsString('Winter issue', $output);
+    }
 }
