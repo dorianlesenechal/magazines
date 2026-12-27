@@ -11,7 +11,7 @@ Auth::startSession();
 
 // Logout is POST-only with CSRF protection, so a third-party page cannot log users out.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: index.php');
+    header('Location: ./');
     exit;
 }
 

@@ -13,8 +13,9 @@ Personal-use PDF newspaper and magazine reader.
 ## Deployment
 
 1. Enable SSH and HTTPS for the site. Set the website document root to the
-   project root so its `.htaccess` routes requests through `public/`. Use the
-   canonical HTTPS site URL in setup, without `/public`.
+   project's `public/` directory, not the project root. The domain root then
+   serves `public/` directly, so `/public` does not appear in URLs. Use the
+   canonical HTTPS site URL in setup.
 2. SSH into the website root directory. It must be empty for the clone command:
 
    ```sh
@@ -25,8 +26,7 @@ Personal-use PDF newspaper and magazine reader.
    website root directory:
 
    ```sh
-   umask 077
-   php -r 'echo bin2hex(random_bytes(32));' > .install-token
+   (umask 077; php -r 'echo bin2hex(random_bytes(32));' > .install-token)
    chmod 600 .install-token
    cat .install-token
    ```
@@ -40,7 +40,9 @@ Personal-use PDF newspaper and magazine reader.
    the hosting control panel first.
 
 During setup, PHP needs permission to write `.env` in the project directory.
-The `storage/` directory must remain writable by PHP and is outside the public
+The web server must be able to read files in `public/` and traverse its
+directories (typically files `644`, directories `755`). Keep `.env` and
+`.install-token` private, and keep `storage/` writable by PHP outside the public
 web directory. Do not use world-writable permissions such as `777`.
 
 ## Security
@@ -49,6 +51,8 @@ web directory. Do not use world-writable permissions such as `777`.
   (`HTTPS=on` or port `443`). The app rejects insecure setup and sign-in
   requests rather than issuing an absolute HTTPS redirect.
 - Never commit `.env` or `.install-token`.
-- Confirm the host applies the root `.htaccess` so only `public/` is web-visible.
+- Keep the project root outside the web root by using `public/` as the document
+  root. If the host requires the project root as document root, it must apply
+  the root `.htaccess` and enable `mod_rewrite`.
 - Keep `storage/` private and rotate `APP_KEY` only after re-encrypting
   `smtp_password_enc`.

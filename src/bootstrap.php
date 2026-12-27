@@ -21,6 +21,7 @@ if (!defined('APP_ROOT')) {
 }
 
 require_once APP_ROOT . '/src/Installer.php';
+require_once APP_ROOT . '/src/Env.php';
 Installer::enforceHttps();
 Installer::redirectIfNeeded();
 

@@ -12,7 +12,7 @@ $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBST
 Auth::startSession();
 
 if (Auth::user() !== null) {
-    header('Location: index.php');
+    header('Location: ./');
     exit;
 }
 
