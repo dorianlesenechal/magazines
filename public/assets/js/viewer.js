@@ -1,8 +1,12 @@
-// PDF.js pinned version (cdnjs). Update deliberately, not automatically.
-import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.5.438/pdf.min.mjs';
+// PDF.js 6.5.438 is vendored under public/assets/pdfjs/ and served from this
+// origin (no third-party CDN at runtime). Update deliberately: replace both
+// files with the same version and verify their checksums before deploying.
+import * as pdfjsLib from '../pdfjs/pdf.min.mjs';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.5.438/pdf.worker.min.mjs';
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+    '../pdfjs/pdf.worker.min.mjs',
+    import.meta.url
+).href;
 
 const SAVE_DEBOUNCE_MS = 1000;
 const ZOOM_STEP = 1.25;

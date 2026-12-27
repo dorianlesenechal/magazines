@@ -1,6 +1,24 @@
 Options -Indexes
 RewriteEngine On
 
+# Force HTTPS: 308-redirect plain HTTP to HTTPS so credentials, session
+# cookies, and share tokens are never sent in clear text. Skipped when the
+# request is already HTTPS (directly, or via a reverse proxy that sets
+# X-Forwarded-Proto: https), for local development hosts (the app allows
+# HTTP on localhost), and for ACME http-01 challenge paths so certificate
+# renewal keeps working. 308 preserves the request method and body.
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https [NC]
+RewriteCond %{HTTPS} !=on
+RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+RewriteCond %{HTTP_HOST} !^((?:[A-Za-z0-9-]+\.)*localhost|127(\.[0-9]{1,3}){3}|\[::1\])(?::[0-9]+)?$ [NC]
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=308,L]
+
+# Serve vendored ES modules with a JavaScript content type; some hosts
+# default .mjs to text/plain, which browsers refuse to execute as modules.
+<IfModule mod_mime.c>
+    AddType application/javascript .mjs
+</IfModule>
+
 RewriteRule (^|/)\. - [F,END]
 
 RewriteRule ^public/?$ / [R=308,L,NC]

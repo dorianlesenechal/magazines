@@ -127,7 +127,8 @@ $h = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | E
         fieldset { border: 1px solid #8886; border-radius: .8rem; margin: 1.25rem 0; padding: 1rem; }
         label { display: block; margin: .85rem 0; font-weight: 600; }
         input { box-sizing: border-box; display: block; width: 100%; margin-top: .25rem; padding: .65rem; border: 1px solid #8888; border-radius: .45rem; font: inherit; }
-        button { padding: .7rem 1rem; border: 0; border-radius: .55rem; background: #1677ff; color: white; font: inherit; font-weight: 650; cursor: pointer; }
+        button { padding: .7rem 1rem; border: 0; border-radius: .55rem; background: var(--color-button-bg, #000000); color: var(--color-button-text, #ffffff); font: inherit; font-weight: 600; cursor: pointer; }
+        button:hover { background: var(--color-button-bg-hover, #333333); }
         .error { padding: .75rem; border-radius: .5rem; background: #b0002020; color: #b00020; }
         .hint { color: #777; font-size: .9rem; }
     </style>

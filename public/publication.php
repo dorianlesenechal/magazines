@@ -52,4 +52,5 @@ return View::render('publication', [
     'publication' => $publication,
     'logo' => Publications::logo((int) $publicationId),
     'issues' => $issues,
+    'isAdmin' => (string) ($user['role'] ?? '') === Auth::ROLE_ADMIN,
 ]);

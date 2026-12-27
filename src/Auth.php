@@ -293,11 +293,13 @@ final class Auth
 
         $pdo->prepare('INSERT INTO login_failures (email) VALUES (?)')->execute([$email]);
 
-        // No cron exists, so prune this email's expired rows on write.
+        // No cron exists, so prune expired rows on write. The prune is global
+        // (not just for this email) so the table cannot grow without bound
+        // when failures arrive for many distinct email addresses.
         $pdo->prepare(
             'DELETE FROM login_failures
-             WHERE email = ? AND failed_at < NOW() - INTERVAL ' . self::WINDOW_MINUTES . ' MINUTE'
-        )->execute([$email]);
+             WHERE failed_at < NOW() - INTERVAL ' . self::WINDOW_MINUTES . ' MINUTE'
+        )->execute();
     }
 
     private static function clearFailures(string $email): void

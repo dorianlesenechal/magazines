@@ -14,7 +14,7 @@ final class GitHubUpdaterTest extends TestCase
         GitHubUpdater::installLatest('../main');
     }
 
-    public function testCurlProtocolOptionsAvoidDeprecatedConstantsWhenAvailable(): void
+    public function testCurlProtocolOptionsRestrictProtocolsToHttps(): void
     {
         if (!extension_loaded('curl')) {
             $this->markTestSkipped('The PHP cURL extension is not installed.');
@@ -30,14 +30,10 @@ final class GitHubUpdaterTest extends TestCase
             return;
         }
 
-        if (PHP_VERSION_ID >= 80300) {
-            $this->expectException(RuntimeException::class);
-            $method->invoke(null);
-            return;
-        }
-
+        // Older libcurl builds fall back to the integer protocol masks.
         $options = $method->invoke(null);
         self::assertSame(CURLPROTO_HTTPS, $options[CURLOPT_PROTOCOLS]);
         self::assertSame(CURLPROTO_HTTPS, $options[CURLOPT_REDIR_PROTOCOLS]);
+        self::assertCount(2, $options);
     }
 }

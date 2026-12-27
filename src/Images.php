@@ -119,4 +119,61 @@ final class Images
         }
         return null;
     }
+
+    /**
+     * Returns the average RGB colour of an image as [r, g, b] (0-255 each),
+     * or null when the bytes cannot be decoded. Samples a coarse grid so the
+     * cost stays small even for large covers. Used to tint cards with the
+     * dominant tone of a cover.
+     *
+     * @return array{0:int,1:int,2:int}|null
+     */
+    public static function averageColor(string $bytes): ?array
+    {
+        if (!extension_loaded('gd') || $bytes === '') {
+            return null;
+        }
+
+        $src = @imagecreatefromstring($bytes);
+        if ($src === false) {
+            return null;
+        }
+
+        $width = imagesx($src);
+        $height = imagesy($src);
+        $steps = 12;
+        $rSum = 0;
+        $gSum = 0;
+        $bSum = 0;
+        $count = 0;
+
+        for ($i = 1; $i <= $steps; $i++) {
+            for ($j = 1; $j <= $steps; $j++) {
+                $x = (int) floor(($i - 0.5) * $width / $steps);
+                $y = (int) floor(($j - 0.5) * $height / $steps);
+                $pixel = @imagecolorat($src, $x, $y);
+                if (!is_int($pixel)) {
+                    continue;
+                }
+                if ((($pixel >> 24) & 0x7F) === 127) {
+                    continue; // Fully transparent pixel.
+                }
+                $rSum += ($pixel >> 16) & 0xFF;
+                $gSum += ($pixel >> 8) & 0xFF;
+                $bSum += $pixel & 0xFF;
+                $count++;
+            }
+        }
+        imagedestroy($src);
+
+        if ($count === 0) {
+            return null;
+        }
+
+        return [
+            (int) round($rSum / $count),
+            (int) round($gSum / $count),
+            (int) round($bSum / $count),
+        ];
+    }
 }

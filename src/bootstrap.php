@@ -287,6 +287,27 @@ ini_set('session.cookie_secure', $isHttps ? '1' : '0');
 ini_set('session.gc_maxlifetime', '7200');
 
 // ---------------------------------------------------------------------------
+// 3b. Security response headers
+//
+// Every direct endpoint (login, viewer, pdf, api, admin/*) loads this
+// bootstrap, so headers set here cover all responses. Pages served through
+// the front controller set the same headers in public/index.php.
+// ---------------------------------------------------------------------------
+
+if (!headers_sent()) {
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: same-origin');
+    header('Cross-Origin-Resource-Policy: same-origin');
+
+    if ($isHttps) {
+        // Browsers ignore HSTS delivered over plain HTTP, so sending it
+        // whenever the site is configured for HTTPS is safe.
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+}
+
+// ---------------------------------------------------------------------------
 // 4. Composer autoload (PSR-4: App\ => src/)
 // ---------------------------------------------------------------------------
 

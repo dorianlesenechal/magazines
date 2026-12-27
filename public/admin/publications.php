@@ -112,6 +112,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'edit') {
 }
 
 $flash = takeFlash();
+
+// Display mode for the publication list (?view=grid|table). Invalid values fall back to the grid.
+$view = $_GET['view'] ?? 'grid';
+if (!is_string($view) || !in_array($view, ['grid', 'table'], true)) {
+    $view = 'grid';
+}
+
 $publications = $action === 'list' ? Publications::list(true) : [];
 $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId) : null;
 ?>
@@ -133,10 +140,70 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
     <?php endif; ?>
 
     <?php if ($action === 'list'): ?>
-        <p><a class="button" href="?action=new">Add publication</a></p>
+        <div class="admin-list-header">
+            <a class="button" href="?action=new">Add publication</a>
+            <?php if ($publications !== []): ?>
+                <nav class="admin-view-toggle" aria-label="Publication display">
+                    <a class="btn<?= $view === 'grid' ? ' btn-primary' : ' btn--ghost' ?>"
+                       href="?view=grid"
+                       aria-current="<?= $view === 'grid' ? 'page' : 'false' ?>">Grid</a>
+                    <a class="btn<?= $view === 'table' ? ' btn-primary' : ' btn--ghost' ?>"
+                       href="?view=table"
+                       aria-current="<?= $view === 'table' ? 'page' : 'false' ?>">Table</a>
+                </nav>
+            <?php endif; ?>
+        </div>
 
         <?php if ($publications === []): ?>
             <p>No publications yet.</p>
+        <?php elseif ($view === 'table'): ?>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th scope="col"><span class="visually-hidden">Logo</span></th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Periodicity</th>
+                        <th scope="col">Flags</th>
+                        <th scope="col">Website</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($publications as $pub): ?>
+                        <tr>
+                            <td>
+                                <span class="admin-thumb admin-thumb--logo">
+                                    <?php if (!empty($pub['logo']) && !empty($pub['logo_mime'])): ?>
+                                        <img src="data:<?= e($pub['logo_mime']) ?>;base64,<?= base64_encode((string) $pub['logo']) ?>"
+                                             alt="" loading="lazy">
+                                    <?php else: ?>
+                                        <span aria-hidden="true">–</span>
+                                    <?php endif; ?>
+                                </span>
+                            </td>
+                            <td><a href="<?= e('../publication?id=' . (int) $pub['id']) ?>"><?= e($pub['name']) ?></a></td>
+                            <td><?= e(ucfirst((string) $pub['periodicity'])) ?></td>
+                            <td>
+                                <?php if ((int) $pub['is_subscriber'] === 1 || (int) $pub['is_out_of_print'] === 1): ?>
+                                    <?php if ((int) $pub['is_subscriber'] === 1): ?>Subscriber<?php endif; ?>
+                                    <?php if ((int) $pub['is_subscriber'] === 1 && (int) $pub['is_out_of_print'] === 1): ?> · <?php endif; ?>
+                                    <?php if ((int) $pub['is_out_of_print'] === 1): ?>Out of print<?php endif; ?>
+                                <?php else: ?>
+                                    –
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <?php if (!empty($pub['website'])): ?>
+                                    <a href="<?= e($pub['website']) ?>" rel="noopener noreferrer" target="_blank"><?= e($pub['website']) ?></a>
+                                <?php else: ?>
+                                    –
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
         <?php else: ?>
             <ul class="publication-grid" role="list">
                 <?php foreach ($publications as $pub): ?>
@@ -147,7 +214,11 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                                      alt="" loading="lazy">
                             <?php endif; ?>
                         </div>
-                        <h2 class="publication-card__name"><?= e($pub['name']) ?></h2>
+                        <h2 class="publication-card__name">
+                            <a class="publication-card__link" href="<?= e('../publication?id=' . (int) $pub['id']) ?>">
+                                <?= e($pub['name']) ?>
+                            </a>
+                        </h2>
                         <p class="publication-card__periodicity"><?= e(ucfirst((string) $pub['periodicity'])) ?></p>
                         <?php if ((int) $pub['is_subscriber'] === 1 || (int) $pub['is_out_of_print'] === 1): ?>
                             <p class="publication-card__flags">
@@ -161,16 +232,6 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                                 <?= e($pub['website']) ?>
                             </a>
                         <?php endif; ?>
-                        <div class="publication-card__actions">
-                            <a href="?action=edit&amp;id=<?= (int) $pub['id'] ?>">Edit</a>
-                            <form method="post" action="<?= e($self) ?>"
-                                  onsubmit="return confirm('Delete this publication? This cannot be undone.');">
-                                <?= Csrf::field() ?>
-                                <input type="hidden" name="op" value="delete">
-                                <input type="hidden" name="id" value="<?= (int) $pub['id'] ?>">
-                                <button type="submit" class="danger">Delete</button>
-                            </form>
-                        </div>
                     </li>
                 <?php endforeach; ?>
             </ul>

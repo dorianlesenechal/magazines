@@ -28,9 +28,11 @@
   --radius-xl: 1.5rem;   /* 24px */
   --radius-full: 999px;
 
-  /* Unified serif typography */
-  --font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
-  --font-menu: "Playfair Display", var(--font-serif);
+  /* Unified typography: Newsreader (Google Fonts, loaded at 400 and 600
+     only) with the system serif stack as fallback while fonts load or
+     when Google Fonts is unreachable. */
+  --font-serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --font-menu: "Newsreader", var(--font-serif);
   --text-caption: 0.75rem;       /* 12px */
   --text-footnote: 0.8125rem;    /* 13px */
   --text-subhead: 0.9375rem;     /* 15px */
@@ -40,10 +42,14 @@
   --text-title-1: 1.75rem;       /* 28px */
   --text-large-title: 2.125rem;  /* 34px */
 
+  /* Two-weight type scale matching the loaded Newsreader cuts: regular
+     text uses 400, titles and emphasis use 600 (SemiBold). The medium and
+     bold tokens snap to the nearest available weight so no synthetic
+     weights are rendered. */
   --weight-regular: 400;
-  --weight-medium: 500;
+  --weight-medium: 400;
   --weight-semibold: 600;
-  --weight-bold: 700;
+  --weight-bold: 600;
 
   --leading-tight: 1.2;
   --leading-normal: 1.4;
@@ -75,6 +81,10 @@
   --color-warning: #ff9500;
   --color-focus: #007aff;
   --brand-text-color: #000000;
+  /* Filled buttons: black background, white text in the day theme */
+  --color-button-bg: #000000;
+  --color-button-bg-hover: #333333;
+  --color-button-text: #ffffff;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06);
 }
 
@@ -99,6 +109,10 @@
     --color-warning: #ff9f0a;
     --color-focus: #0a84ff;
     --brand-text-color: #ffffff;
+    /* Filled buttons invert: white background, black text at night */
+    --color-button-bg: #ffffff;
+    --color-button-bg-hover: #d9d9de;
+    --color-button-text: #000000;
     --shadow-card: none;
   }
 }
@@ -123,6 +137,10 @@
   --color-warning: #ff9f0a;
   --color-focus: #0a84ff;
   --brand-text-color: #ffffff;
+  /* Filled buttons invert: white background, black text at night */
+  --color-button-bg: #ffffff;
+  --color-button-bg-hover: #d9d9de;
+  --color-button-text: #000000;
   --shadow-card: none;
 }
 
@@ -666,9 +684,13 @@ button {
   padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-md);
-  background: var(--color-tint);
-  color: var(--color-tint-contrast);
+  background: var(--color-button-bg);
+  color: var(--color-button-text);
   font-weight: var(--weight-semibold);
+}
+
+.auth button:hover {
+  background: var(--color-button-bg-hover);
 }
 
 .auth > p {
@@ -770,7 +792,6 @@ button {
 }
 
 .home-heading .page-title,
-.shelf__heading h2,
 .library-heading .page-title {
   font-family: var(--font-serif);
 }
@@ -784,82 +805,154 @@ button {
   text-transform: uppercase;
 }
 
-.shelf {
+/* Apple News style "new issue" hero: the newest cover, tinted with the
+   average colour sampled from the cover itself (the home page sets
+   --hero-bg / --hero-ink inline; the fallbacks keep the plain surface look
+   when no colour could be sampled). */
+.new-issue {
+  display: grid;
+  gap: var(--space-3);
   margin: 0 0 var(--space-10);
 }
 
-.shelf__heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
+.new-issue__label {
+  margin: 0;
+  color: var(--color-label-secondary);
+  font-size: var(--text-title-3);
+  font-weight: var(--weight-semibold);
+}
+
+.new-issue__card {
+  display: grid;
   gap: var(--space-4);
-  margin-bottom: var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--hero-bg, var(--color-surface-raised));
+  box-shadow: var(--shadow-card);
+  color: var(--hero-ink, var(--color-label));
 }
 
-.shelf__heading h2 {
-  font-size: var(--text-title-2);
-  letter-spacing: -0.025em;
+.new-issue__cover {
+  display: grid;
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--color-fill);
 }
 
-.shelf__heading p {
-  margin-top: var(--space-1);
+.new-issue__cover img,
+.new-issue__cover .book-cover-placeholder {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.new-issue__meta {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.new-issue__publication {
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.02em;
+}
+
+.new-issue__date {
+  color: color-mix(in srgb, currentColor 60%, transparent);
+  font-size: var(--text-footnote);
+}
+
+.new-issue__title {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: color-mix(in srgb, currentColor 78%, transparent);
+  font-size: var(--text-subhead);
+  line-height: var(--leading-tight);
+}
+
+.new-issue__card:hover .new-issue__publication {
+  text-decoration: underline;
+}
+
+/* Story-row lists ("Continue reading", "Recent issues"), Apple News style. */
+.home-section {
+  margin: 0 0 var(--space-10);
+}
+
+.rows-heading {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.issue-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.issue-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  color: var(--color-label);
+}
+
+.issue-row__copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.issue-row__title {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.issue-row:hover .issue-row__title {
+  text-decoration: underline;
+}
+
+.issue-row__meta {
   color: var(--color-label-secondary);
   font-size: var(--text-footnote);
 }
 
-.shelf__heading > a {
-  flex-shrink: 0;
-  font-size: var(--text-subhead);
-  font-weight: var(--weight-semibold);
-}
-
-.book-shelf,
-.continue-shelf {
+.issue-row__thumb {
   display: grid;
-  grid-auto-columns: minmax(9rem, 11rem);
-  grid-auto-flow: column;
-  gap: var(--space-4);
-  overflow-x: auto;
-  margin: 0 calc(-1 * var(--space-2));
-  padding: var(--space-2);
-  list-style: none;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
-}
-
-.book-shelf > li,
-.continue-shelf > li {
-  min-width: 0;
-  scroll-snap-align: start;
-}
-
-.book-card {
-  display: grid;
-  align-content: start;
-  gap: var(--space-2);
-  height: 100%;
-  color: var(--color-label);
-}
-
-.book-card__cover {
-  display: grid;
+  flex: none;
+  width: 3.5rem;
+  overflow: hidden;
   aspect-ratio: 3 / 4;
   place-items: center;
-  overflow: hidden;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
+  border-radius: var(--radius-sm);
+  background: var(--color-fill);
   box-shadow: var(--shadow-card);
-  transition: transform var(--duration-fast) var(--ease-standard);
 }
 
-.book-card:hover .book-card__cover {
-  transform: translateY(-2px);
-}
-
-.book-card__cover img {
+.issue-row__thumb img,
+.issue-row__thumb .book-cover-placeholder {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.issue-row__thumb .book-cover-placeholder {
+  padding: var(--space-1);
+  font-size: 0.625rem;
 }
 
 .book-cover-placeholder {
@@ -874,80 +967,6 @@ button {
   font-family: var(--font-serif);
   font-size: var(--text-title-2);
   font-weight: var(--weight-bold);
-}
-
-.book-card__title {
-  overflow: hidden;
-  font-size: var(--text-subhead);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-tight);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.book-card__meta {
-  overflow: hidden;
-  color: var(--color-label-secondary);
-  font-size: var(--text-footnote);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.book-shelf--compact {
-  grid-auto-columns: minmax(7.5rem, 9rem);
-}
-
-.continue-shelf {
-  grid-auto-columns: minmax(18rem, 23rem);
-}
-
-.continue-card {
-  display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 6rem;
-  padding: var(--space-3);
-  border: 1px solid var(--color-separator);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-  color: var(--color-label);
-}
-
-.continue-card__cover {
-  display: grid;
-  width: 4.5rem;
-  aspect-ratio: 3 / 4;
-  place-items: center;
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  background: var(--color-fill);
-}
-
-.continue-card__cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.continue-card__copy {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-1);
-}
-
-.continue-card__copy .card__title,
-.continue-card__copy .card__publication,
-.continue-card__copy .card__meta {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.continue-card__arrow {
-  color: var(--color-label-tertiary);
-  font-size: var(--text-title-2);
 }
 
 .library-count {
@@ -1078,6 +1097,24 @@ button {
 .publication-detail {
   display: grid;
   gap: var(--space-6);
+}
+
+.publication-detail__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.publication-detail__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.publication-detail__actions form {
+  margin: 0;
 }
 
 .publication-summary {
@@ -1212,8 +1249,8 @@ button {
   padding: 0 var(--space-4);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background: var(--color-tint);
-  color: var(--color-tint-contrast);
+  background: var(--color-button-bg);
+  color: var(--color-button-text);
   font-size: var(--text-subhead);
   font-weight: var(--weight-semibold);
   line-height: 1.2;
@@ -1227,6 +1264,7 @@ button {
 .button:hover,
 .button-primary:hover,
 .btn-primary:hover {
+  background: var(--color-button-bg-hover);
   filter: brightness(0.94);
 }
 
@@ -1240,6 +1278,11 @@ button {
   border-color: var(--color-separator);
   background: var(--color-surface);
   color: var(--color-tint);
+}
+
+.btn--secondary:hover,
+.btn--ghost:hover {
+  background: var(--color-fill);
 }
 
 .btn--icon {
@@ -1266,9 +1309,38 @@ button {
   font-weight: var(--weight-semibold);
 }
 
+.btn-small:hover {
+  background: var(--color-fill);
+}
+
+/* Remove/delete buttons: red background and white text in both themes. */
 .btn-danger,
 .danger {
-  color: var(--color-destructive);
+  border-color: var(--color-destructive);
+  background: var(--color-destructive);
+  color: #fff;
+}
+
+/* Bare .danger buttons (admin Delete actions) carry no .btn class, so they
+   get the full button chrome here. */
+.danger {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: var(--text-subhead);
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.btn-danger:hover,
+.danger:hover {
+  background: color-mix(in srgb, var(--color-destructive) 88%, #000);
 }
 
 .admin-page {
@@ -1383,6 +1455,7 @@ button {
 .publication-card {
   display: flex;
   min-width: 0;
+  position: relative;
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4);
@@ -1419,21 +1492,27 @@ button {
   font-size: var(--text-footnote);
 }
 
+/* The card name link stretches over the whole card; the website link stays clickable above it. */
+.publication-card__link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.publication-card__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.publication-card__link:hover {
+  text-decoration: underline;
+}
+
 .publication-card__website {
+  position: relative;
+  z-index: 1;
   overflow-wrap: anywhere;
   font-size: var(--text-footnote);
-}
-
-.publication-card__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  margin-top: auto;
-  padding-top: var(--space-2);
-}
-
-.publication-card__actions form {
-  margin: 0;
 }
 
 .publication-logo-preview {
@@ -1442,6 +1521,121 @@ button {
   object-fit: contain;
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
+}
+
+/* Admin list header: section title or add button on the left, view toggle on the right. */
+.admin-list-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.admin-list-header h2 {
+  margin: 0;
+}
+
+.admin-view-toggle {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Inline row of action buttons (Read / Edit / Delete) in admin table cells and cards. */
+.admin-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/* .btn-small redefines the button surface; keep the filled variant filled. */
+.btn-small.btn-primary {
+  background: var(--color-button-bg);
+  color: var(--color-button-text);
+}
+
+.btn-small.btn-primary:hover {
+  background: var(--color-button-bg-hover);
+  filter: brightness(0.94);
+}
+
+/* Fixed-size cover/logo thumbnail in admin tables. */
+.admin-thumb {
+  display: grid;
+  width: 3rem;
+  height: 4rem;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--color-separator);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-label-secondary);
+}
+
+.admin-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.admin-thumb--logo img {
+  padding: var(--space-1);
+  object-fit: contain;
+}
+
+/* Admin issue grid: cover cards without titles. */
+.admin-issue-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-issue-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-separator);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.admin-issue-card__cover {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.admin-issue-card__cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.admin-issue-card__meta,
+.admin-issue-card__special {
+  margin: 0;
+  color: var(--color-label-secondary);
+  font-size: var(--text-footnote);
+}
+
+.admin-issue-card__special {
+  font-weight: var(--weight-semibold);
+}
+
+.admin-issue-card__actions {
+  margin-top: auto;
 }
 
 .drop-zone,
@@ -1485,21 +1679,9 @@ button {
     padding: 0 var(--space-3);
   }
 
-  .shelf {
-    margin-bottom: var(--space-8);
-  }
-
-  .book-shelf {
-    grid-auto-columns: minmax(8rem, 42vw);
-  }
-
   .library-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-4) var(--space-3);
-  }
-
-  .continue-shelf {
-    grid-auto-columns: minmax(16rem, 82vw);
   }
 
   .filters {

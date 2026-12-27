@@ -98,6 +98,10 @@ session_start();
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: same-origin');
+header('Cross-Origin-Resource-Policy: same-origin');
+if ($isHttps) {
+    header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+}
 
 require APP_ROOT . '/src/View.php';
 
@@ -182,10 +186,32 @@ function home_page(): string
     $stmt->execute(['uid' => (int) $user['id']]);
     $continueIssues = array_map('decorate_issue', $stmt->fetchAll());
 
+    // Sample the newest cover so the "new issue" hero card can borrow its
+    // average colour (Apple News style); ink flips for readable contrast.
+    $heroBackground = null;
+    $heroInk = null;
+    $heroIssue = $issues[0] ?? null;
+    if ($heroIssue !== null && !empty($heroIssue['cover_url'])) {
+        $coverStmt = Db::pdo()->prepare('SELECT cover FROM issues WHERE id = ? LIMIT 1');
+        $coverStmt->execute([(int) $heroIssue['id']]);
+        $coverBytes = $coverStmt->fetchColumn();
+        if (is_string($coverBytes) && $coverBytes !== '') {
+            $average = Images::averageColor($coverBytes);
+            if ($average !== null) {
+                [$r, $g, $b] = $average;
+                $luminance = (0.2126 * $r + 0.7152 * $g + 0.0722 * $b) / 255;
+                $heroBackground = $r . ', ' . $g . ', ' . $b;
+                $heroInk = $luminance > 0.55 ? 'dark' : 'light';
+            }
+        }
+    }
+
     return View::render('home', [
         'title'          => 'Home',
         'issues'         => $issues,
         'continueIssues' => $continueIssues,
+        'heroBackground' => $heroBackground,
+        'heroInk'        => $heroInk,
     ]);
 }
 

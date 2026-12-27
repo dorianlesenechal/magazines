@@ -4,10 +4,27 @@ declare(strict_types=1);
 /** @var array<string, mixed> $publication */
 /** @var array{data:string,mime:string}|null $logo */
 /** @var list<array<string,mixed>> $issues */
+/** @var bool $isAdmin */
 $e = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ?>
 <div class="publication-detail">
-    <a class="btn btn--ghost" href="<?= $e(url('/library')) ?>">Back to library</a>
+    <div class="publication-detail__bar">
+        <a class="btn btn--ghost" href="<?= $e(url('/library')) ?>">Back to library</a>
+        <?php if (!empty($isAdmin)): ?>
+            <?php $adminPublicationsUrl = url('/admin/publications.php'); ?>
+            <div class="publication-detail__actions" role="group" aria-label="Manage publication">
+                <a class="btn btn--secondary"
+                   href="<?= $e($adminPublicationsUrl . '?action=edit&id=' . (int) $publication['id']) ?>">Edit</a>
+                <form method="post" action="<?= $e($adminPublicationsUrl) ?>"
+                      onsubmit="return confirm('Delete this publication? This cannot be undone.');">
+                    <?= Csrf::field() ?>
+                    <input type="hidden" name="op" value="delete">
+                    <input type="hidden" name="id" value="<?= (int) $publication['id'] ?>">
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+            </div>
+        <?php endif; ?>
+    </div>
 
     <section class="publication-summary" aria-labelledby="publication-title">
         <div class="publication-summary__copy">

@@ -247,6 +247,13 @@ final class GitHubUpdater
     }
 
     /**
+     * Restricts requests and redirects to HTTPS. curl >= 7.85 exposes the
+     * string-based protocol options; older libcurl builds (for example
+     * Ubuntu 22.04's 7.81) lack them even on PHP >= 8.3, so fall back to the
+     * integer masks, which have restricted protocols since curl 7.19.4 and
+     * still work on every libcurl build. PHP never deprecates the integer
+     * constants, so this cannot trigger a deprecation error.
+     *
      * @return array<int, int|string>
      */
     private static function httpsProtocolOptions(): array
@@ -256,9 +263,6 @@ final class GitHubUpdater
                 constant('CURLOPT_PROTOCOLS_STR') => 'https',
                 constant('CURLOPT_REDIR_PROTOCOLS_STR') => 'https',
             ];
-        }
-        if (PHP_VERSION_ID >= 80300) {
-            throw new RuntimeException('The PHP cURL extension must support secure protocol options.');
         }
 
         return [

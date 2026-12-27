@@ -39,8 +39,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             $redirect('error', 'Enter a valid email address.');
         }
-        if (strlen($password) < 12 || strlen($password) > 1024) {
-            $redirect('error', 'Password must be between 12 and 1024 characters.');
+        if (strlen($password) < Auth::minPasswordLength() || strlen($password) > Auth::maxPasswordBytes()) {
+            $redirect('error', sprintf(
+                'Password must be between %d and %d characters.',
+                Auth::minPasswordLength(),
+                Auth::maxPasswordBytes()
+            ));
         }
         if (!in_array($role, ['admin', 'user'], true)) {
             $redirect('error', 'Invalid role.');
@@ -108,8 +112,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $password = (string) ($_POST['password'] ?? '');
         $confirm = (string) ($_POST['password_confirm'] ?? '');
 
-        if (strlen($password) < 12 || strlen($password) > 1024) {
-            $redirect('error', 'Password must be between 12 and 1024 characters.');
+        if (strlen($password) < Auth::minPasswordLength() || strlen($password) > Auth::maxPasswordBytes()) {
+            $redirect('error', sprintf(
+                'Password must be between %d and %d characters.',
+                Auth::minPasswordLength(),
+                Auth::maxPasswordBytes()
+            ));
         }
         if (!hash_equals($password, $confirm)) {
             $redirect('error', 'The passwords do not match.');
@@ -163,9 +171,9 @@ Layout::head('Users');
             <input type="email" id="new_email" name="email" value="" maxlength="254" required>
         </div>
         <div class="field">
-            <label for="new_password">Password (min. 12 characters)</label>
+            <label for="new_password">Password (min. <?= Auth::minPasswordLength() ?> characters)</label>
             <input type="password" id="new_password" name="password" value=""
-                   minlength="12" maxlength="1024" autocomplete="new-password" required>
+                   minlength="<?= Auth::minPasswordLength() ?>" maxlength="<?= Auth::maxPasswordBytes() ?>" autocomplete="new-password" required>
         </div>
         <div class="field">
             <label for="new_role">Role</label>
@@ -223,12 +231,12 @@ Layout::head('Users');
                                 <div class="field">
                                     <label for="pw-<?= (int) $u['id'] ?>">New password</label>
                                     <input type="password" id="pw-<?= (int) $u['id'] ?>" name="password"
-                                           value="" minlength="12" maxlength="1024" autocomplete="new-password" required>
+                                           value="" minlength="<?= Auth::minPasswordLength() ?>" maxlength="<?= Auth::maxPasswordBytes() ?>" autocomplete="new-password" required>
                                 </div>
                                 <div class="field">
                                     <label for="pwc-<?= (int) $u['id'] ?>">Confirm password</label>
                                     <input type="password" id="pwc-<?= (int) $u['id'] ?>" name="password_confirm"
-                                           value="" minlength="12" maxlength="1024" autocomplete="new-password" required>
+                                           value="" minlength="<?= Auth::minPasswordLength() ?>" maxlength="<?= Auth::maxPasswordBytes() ?>" autocomplete="new-password" required>
                                 </div>
                                 <button type="submit" class="btn btn-small">Set new password</button>
                             </form>

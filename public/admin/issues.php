@@ -88,6 +88,18 @@ unset($_SESSION['flash']);
 
 $publications = Db::pdo()->query('SELECT id, name, periodicity FROM publications ORDER BY name')->fetchAll();
 $issues = Issues::all();
+
+// Display mode for the issue list (?view=grid|table). Invalid values fall back to the table.
+$view = $_GET['view'] ?? 'table';
+if (!is_string($view) || !in_array($view, ['grid', 'table'], true)) {
+    $view = 'table';
+}
+$issueDateLabel = static function (array $issue): string {
+    return $issue['periodicity'] === 'monthly'
+        ? (new DateTimeImmutable((string) $issue['issue_date']))->format('m/Y')
+        : (string) $issue['issue_date'];
+};
+
 $selectedPeriodicity = 'irregular';
 foreach ($publications as $publication) {
     if ((string) $publication['id'] === (string) $values['publication_id']) {
@@ -182,42 +194,104 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
     </form>
     <?php endif; ?>
 
-    <h2>Issues</h2>
-    <div class="table-wrap">
-        <table>
-            <thead>
-            <tr>
-                <th scope="col">Date</th>
-                <th scope="col">Publication</th>
-                <th scope="col">Number</th>
-                <th scope="col">Title</th>
-                <th scope="col">Special</th>
-                <th scope="col"><span class="visually-hidden">Actions</span></th>
-            </tr>
-            </thead>
-            <tbody>
-            <?php foreach ($issues as $issue): ?>
-                <tr>
-                    <td><?= e($issue['periodicity'] === 'monthly' ? (new DateTimeImmutable((string) $issue['issue_date']))->format('m/Y') : $issue['issue_date']) ?></td>
-                    <td><?= e($issue['publication_name']) ?></td>
-                    <td><?= e($issue['issue_number']) ?></td>
-                    <td><?= e($issue['title']) ?></td>
-                    <td><?= $issue['is_special'] ? 'Yes' : 'No' ?></td>
-                    <td>
-                        <a href="issues.php?id=<?= (int) $issue['id'] ?>">Edit</a>
-                        <form method="post" action="issues.php" class="inline"
-                              onsubmit="return confirm('Delete this issue and its PDF? This cannot be undone.');">
-                            <?= Csrf::field() ?>
-                            <input type="hidden" name="action" value="delete">
-                            <input type="hidden" name="id" value="<?= (int) $issue['id'] ?>">
-                            <button type="submit" class="danger">Delete</button>
-                        </form>
-                    </td>
-                </tr>
-            <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
+    <?php if ($issues === []): ?>
+        <h2>Issues</h2>
+        <p>No issues yet.</p>
+    <?php else: ?>
+        <div class="admin-list-header">
+            <h2>Issues</h2>
+            <nav class="admin-view-toggle" aria-label="Issue display">
+                <a class="btn<?= $view === 'grid' ? ' btn-primary' : ' btn--ghost' ?>"
+                   href="?view=grid"
+                   aria-current="<?= $view === 'grid' ? 'page' : 'false' ?>">Grid</a>
+                <a class="btn<?= $view === 'table' ? ' btn-primary' : ' btn--ghost' ?>"
+                   href="?view=table"
+                   aria-current="<?= $view === 'table' ? 'page' : 'false' ?>">Table</a>
+            </nav>
+        </div>
+
+        <?php if ($view === 'grid'): ?>
+            <ul class="admin-issue-grid" role="list">
+                <?php foreach ($issues as $issue): ?>
+                    <?php $issueId = (int) $issue['id']; ?>
+                    <li class="admin-issue-card">
+                        <span class="admin-issue-card__cover">
+                            <?php if (!empty($issue['cover_mime'])): ?>
+                                <img src="../cover.php?issue=<?= $issueId ?>" alt="" loading="lazy">
+                            <?php else: ?>
+                                <span class="book-cover-placeholder" aria-hidden="true"><?= e($issue['publication_name']) ?></span>
+                            <?php endif; ?>
+                        </span>
+                        <p class="admin-issue-card__meta">
+                            <?= e($issue['publication_name']) ?> · <?= e($issue['issue_number']) ?> · <?= e($issueDateLabel($issue)) ?>
+                        </p>
+                        <?php if ($issue['is_special']): ?>
+                            <p class="admin-issue-card__special">Special issue</p>
+                        <?php endif; ?>
+                        <div class="admin-row-actions admin-issue-card__actions">
+                            <a class="btn btn-primary btn-small" href="../viewer.php?id=<?= $issueId ?>">Read</a>
+                            <a class="btn btn-small btn--secondary" href="issues.php?id=<?= $issueId ?>">Edit</a>
+                            <form method="post" action="issues.php" class="inline"
+                                  onsubmit="return confirm('Delete this issue and its PDF? This cannot be undone.');">
+                                <?= Csrf::field() ?>
+                                <input type="hidden" name="action" value="delete">
+                                <input type="hidden" name="id" value="<?= $issueId ?>">
+                                <button type="submit" class="btn btn-danger btn-small">Delete</button>
+                            </form>
+                        </div>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php else: ?>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th scope="col"><span class="visually-hidden">Cover</span></th>
+                        <th scope="col">Date</th>
+                        <th scope="col">Publication</th>
+                        <th scope="col">Number</th>
+                        <th scope="col">Special</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($issues as $issue): ?>
+                        <?php $issueId = (int) $issue['id']; ?>
+                        <tr>
+                            <td>
+                                <span class="admin-thumb">
+                                    <?php if (!empty($issue['cover_mime'])): ?>
+                                        <img src="../cover.php?issue=<?= $issueId ?>" alt="" loading="lazy">
+                                    <?php else: ?>
+                                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                                    <?php endif; ?>
+                                </span>
+                            </td>
+                            <td><?= e($issueDateLabel($issue)) ?></td>
+                            <td><?= e($issue['publication_name']) ?></td>
+                            <td><?= e($issue['issue_number']) ?></td>
+                            <td><?= $issue['is_special'] ? 'Yes' : 'No' ?></td>
+                            <td>
+                                <div class="admin-row-actions">
+                                    <a class="btn btn-primary btn-small" href="../viewer.php?id=<?= $issueId ?>">Read</a>
+                                    <a class="btn btn-small btn--secondary" href="issues.php?id=<?= $issueId ?>">Edit</a>
+                                    <form method="post" action="issues.php" class="inline"
+                                          onsubmit="return confirm('Delete this issue and its PDF? This cannot be undone.');">
+                                        <?= Csrf::field() ?>
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="id" value="<?= $issueId ?>">
+                                        <button type="submit" class="btn btn-danger btn-small">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    <?php endif; ?>
 </main>
 <script>
 (() => {

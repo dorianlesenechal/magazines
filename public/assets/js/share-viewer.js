@@ -1,7 +1,11 @@
-import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.5.438/pdf.min.mjs';
+// Keep share metadata and the reader on the same vendored PDF.js build
+// (public/assets/pdfjs/, served from this origin).
+import * as pdfjsLib from '../pdfjs/pdf.min.mjs';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.5.438/pdf.worker.min.mjs';
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+    '../pdfjs/pdf.worker.min.mjs',
+    import.meta.url
+).href;
 
 const root = document.getElementById('share-reader');
 const stage = document.querySelector('.share-reader__stage');

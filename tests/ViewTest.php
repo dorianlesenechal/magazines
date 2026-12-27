@@ -26,27 +26,45 @@ final class ViewTest extends TestCase
             'date_label' => '12/2026',
             'detail_url' => '/viewer.php?id=42',
         ];
-        $unreadIssue = [
+        $newestIssue = [
             'status' => 'unread',
             'cover_url' => null,
             'publication_name' => 'Monthly Review',
-            'title' => 'New issue',
+            'title' => 'Cities issue',
             'issue_number' => '43',
-            'issue_date' => '2026-12-15',
+            // Fresh cover keeps the "New issue" hero label deterministic.
+            'issue_date' => date('Y-m-d', time() - 86400),
             'date_label' => '15 Dec 2026',
             'detail_url' => '/viewer.php?id=43',
         ];
+        $olderIssue = [
+            'status' => 'unread',
+            'cover_url' => null,
+            'publication_name' => 'Monthly Review',
+            'title' => 'Archive issue',
+            'issue_number' => '44',
+            'issue_date' => '2026-11-01',
+            'date_label' => '11/2026',
+            'detail_url' => '/viewer.php?id=44',
+        ];
 
         $output = View::render('home', [
-            'issues' => [$unreadIssue],
+            'issues' => [$newestIssue, $olderIssue],
             'continueIssues' => [$continueIssue],
         ], false);
 
+        // The hero card features the newest issue.
+        self::assertStringContainsString('New issue', $output);
+        self::assertStringContainsString('href="/viewer.php?id=43"', $output);
+        // Continue reading keeps the in-progress issue.
         self::assertStringContainsString('Continue reading', $output);
-        self::assertStringContainsString('Top picks', $output);
-        self::assertStringContainsString('Want to read', $output);
         self::assertStringContainsString('href="/viewer.php?id=42"', $output);
         self::assertStringContainsString('12/2026', $output);
+        // Remaining issues are listed as story rows.
+        self::assertStringContainsString('Recent issues', $output);
+        self::assertStringContainsString('href="/viewer.php?id=44"', $output);
+        self::assertStringNotContainsString('Top picks', $output);
+        self::assertStringNotContainsString('Want to read', $output);
     }
 
     public function testLibraryPublicationNameLinksToPublicationDetails(): void
