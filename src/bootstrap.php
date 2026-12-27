@@ -137,15 +137,30 @@ function app_key(): string
 // ---------------------------------------------------------------------------
 
 /**
- * Writes a message to the application log, creating the directory if needed.
+ * Creates the log directory (0700) and the log file (0600) if they are missing.
+ * Without this, error_log() creates the file with the default umask, which is
+ * often world-readable on shared hosting.
  */
-function app_log(string $message): void
+function app_prepare_log_file(): void
 {
     $dir = dirname(APP_LOG_FILE);
 
     if (!is_dir($dir)) {
         @mkdir($dir, 0700, true);
     }
+
+    if (!is_file(APP_LOG_FILE)) {
+        @touch(APP_LOG_FILE);
+        @chmod(APP_LOG_FILE, 0600);
+    }
+}
+
+/**
+ * Writes a message to the application log, creating the directory if needed.
+ */
+function app_log(string $message): void
+{
+    app_prepare_log_file();
 
     $line = sprintf("[%s] %s\n", gmdate('Y-m-d H:i:s') . ' UTC', $message);
     error_log($line, 3, APP_LOG_FILE);
@@ -206,7 +221,14 @@ error_reporting(E_ALL);
 ini_set('display_errors', '0');
 ini_set('display_startup_errors', '0');
 ini_set('log_errors', '1');
+
+// Create the log with 0600 before PHP's own error logging can write to it.
+app_prepare_log_file();
 ini_set('error_log', APP_LOG_FILE);
+
+// Keep argument values (for example PDO credentials) out of stack traces in the log.
+// Some hosts lock this setting; if so, set it in php.ini instead.
+ini_set('zend.exception_ignore_args', '1');
 
 set_error_handler(
     static function (int $severity, string $message, string $file, int $line): bool {
