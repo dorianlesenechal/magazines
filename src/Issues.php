@@ -1,0 +1,207 @@
+<?php
+declare(strict_types=1);
+
+final class IssueException extends RuntimeException
+{
+}
+
+final class Issues
+{
+    private const UNIQUE_MESSAGE = 'An issue with this number already exists for this publication.';
+
+    /**
+     * List issues (no cover blobs), newest issue_date first.
+     * Pass a publication id to filter, or null for all publications.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function all(?int $publicationId = null): array
+    {
+        $sql = 'SELECT i.id, i.publication_id, p.name AS publication_name, i.issue_number,
+                       i.issue_date, i.is_special, i.title, i.pdf_path, i.cover_mime, i.page_count
+                FROM issues i
+                JOIN publications p ON p.id = i.publication_id';
+        $params = [];
+
+        if ($publicationId !== null) {
+            $sql .= ' WHERE i.publication_id = :publication_id';
+            $params['publication_id'] = $publicationId;
+        }
+
+        $sql .= ' ORDER BY i.issue_date DESC, i.id DESC';
+
+        $stmt = Db::pdo()->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
+    }
+
+    /** @return array<string, mixed>|null */
+    public static function find(int $id): ?array
+    {
+        $stmt = Db::pdo()->prepare(
+            'SELECT id, publication_id, issue_number, issue_date, is_special, title,
+                    pdf_path, cover_mime, page_count
+             FROM issues WHERE id = :id'
+        );
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    /**
+     * @param array{publication_id:int|string, issue_number:string, issue_date:string, is_special:bool, title:string} $data
+     * @param array{blob:string, mime:string}|null $cover
+     */
+    public static function create(array $data, ?array $cover): int
+    {
+        $v = self::normalise($data);
+
+        $sql = 'INSERT INTO issues
+                    (publication_id, issue_number, issue_date, is_special, title, pdf_path, cover, cover_mime)
+                VALUES
+                    (:publication_id, :issue_number, :issue_date, :is_special, :title, NULL, :cover, :cover_mime)';
+
+        try {
+            $stmt = Db::pdo()->prepare($sql);
+            self::bindFields($stmt, $v);
+            self::bindCover($stmt, $cover);
+            $stmt->execute();
+        } catch (PDOException $e) {
+            throw self::translate($e);
+        }
+
+        return (int) Db::pdo()->lastInsertId();
+    }
+
+    /**
+     * @param array{publication_id:int|string, issue_number:string, issue_date:string, is_special:bool, title:string} $data
+     * @param array{blob:string, mime:string}|null $cover  null keeps the existing cover
+     */
+    public static function update(int $id, array $data, ?array $cover): void
+    {
+        $v = self::normalise($data);
+
+        $sets = [
+            'publication_id = :publication_id',
+            'issue_number = :issue_number',
+            'issue_date = :issue_date',
+            'is_special = :is_special',
+            'title = :title',
+        ];
+
+        if ($cover !== null) {
+            $sets[] = 'cover = :cover';
+            $sets[] = 'cover_mime = :cover_mime';
+        }
+
+        $sql = 'UPDATE issues SET ' . implode(', ', $sets) . ' WHERE id = :id';
+
+        try {
+            $stmt = Db::pdo()->prepare($sql);
+            self::bindFields($stmt, $v);
+            $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+            if ($cover !== null) {
+                self::bindCover($stmt, $cover);
+            }
+            $stmt->execute();
+        } catch (PDOException $e) {
+            throw self::translate($e);
+        }
+    }
+
+    /**
+     * Deletes the row and its PDF file (only if it lies inside the storage directory).
+     */
+    public static function delete(int $id): void
+    {
+        $stmt = Db::pdo()->prepare('SELECT pdf_path FROM issues WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        $pdfPath = $stmt->fetchColumn();
+
+        $del = Db::pdo()->prepare('DELETE FROM issues WHERE id = :id');
+        $del->execute(['id' => $id]);
+
+        if (is_string($pdfPath) && $pdfPath !== '') {
+            $storage = realpath(self::storageDir());
+            $file = realpath($pdfPath);
+            if ($storage !== false && $file !== false && str_starts_with($file, $storage . DIRECTORY_SEPARATOR)) {
+                @unlink($file);
+            }
+        }
+    }
+
+    private static function storageDir(): string
+    {
+        return dirname(__DIR__) . '/storage/pdfs';
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array{publication_id:int, issue_number:string, issue_date:string, is_special:int, title:string}
+     */
+    private static function normalise(array $data): array
+    {
+        $publicationId = filter_var($data['publication_id'] ?? null, FILTER_VALIDATE_INT);
+        if ($publicationId === false || $publicationId < 1) {
+            throw new IssueException('Please choose a publication.');
+        }
+
+        $issueNumber = trim((string) ($data['issue_number'] ?? ''));
+        if ($issueNumber === '' || mb_strlen($issueNumber) > 64) {
+            throw new IssueException('Issue number is required (max 64 characters).');
+        }
+
+        $issueDate = trim((string) ($data['issue_date'] ?? ''));
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $issueDate);
+        if ($date === false || $date->format('Y-m-d') !== $issueDate) {
+            throw new IssueException('Please enter a valid issue date.');
+        }
+
+        $title = trim((string) ($data['title'] ?? ''));
+        if ($title === '' || mb_strlen($title) > 255) {
+            throw new IssueException('Title is required (max 255 characters).');
+        }
+
+        return [
+            'publication_id' => $publicationId,
+            'issue_number' => $issueNumber,
+            'issue_date' => $issueDate,
+            'is_special' => !empty($data['is_special']) ? 1 : 0,
+            'title' => $title,
+        ];
+    }
+
+    /** @param array{publication_id:int, issue_number:string, issue_date:string, is_special:int, title:string} $v */
+    private static function bindFields(PDOStatement $stmt, array $v): void
+    {
+        $stmt->bindValue(':publication_id', $v['publication_id'], PDO::PARAM_INT);
+        $stmt->bindValue(':issue_number', $v['issue_number'], PDO::PARAM_STR);
+        $stmt->bindValue(':issue_date', $v['issue_date'], PDO::PARAM_STR);
+        $stmt->bindValue(':is_special', $v['is_special'], PDO::PARAM_INT);
+        $stmt->bindValue(':title', $v['title'], PDO::PARAM_STR);
+    }
+
+    /** @param array{blob:string, mime:string}|null $cover */
+    private static function bindCover(PDOStatement $stmt, ?array $cover): void
+    {
+        if ($cover === null) {
+            return;
+        }
+        $stmt->bindValue(':cover', $cover['blob'], PDO::PARAM_LOB);
+        $stmt->bindValue(':cover_mime', $cover['mime'], PDO::PARAM_STR);
+    }
+
+    private static function translate(PDOException $e): PDOException|IssueException
+    {
+        $code = $e->errorInfo[1] ?? null; // MariaDB driver error number
+        if ($code === 1062) {
+            return new IssueException(self::UNIQUE_MESSAGE);
+        }
+        if ($code === 1452) {
+            return new IssueException('The selected publication does not exist.');
+        }
+        return $e;
+    }
+}
