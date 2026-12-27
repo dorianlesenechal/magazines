@@ -52,44 +52,12 @@ final class Installer
         if ($host === '') {
             $host = (string) ($_SERVER['SERVER_NAME'] ?? '');
         }
-        if (self::isLocalHost($host)) {
-            if (self::isLocalHost((string) ($_SERVER['HTTP_HOST'] ?? ''))) {
-                return;
-            }
-            http_response_code(400);
-            exit('HTTPS is required for setup and sign-in.');
-        }
-        if ($host === '' || preg_match('/^[A-Za-z0-9.-]+$/', $host) !== 1) {
-            http_response_code(400);
-            exit('HTTPS is required for setup and sign-in.');
+        if (self::isLocalHost($host) && self::isLocalHost((string) ($_SERVER['HTTP_HOST'] ?? ''))) {
+            return;
         }
 
-        $port = is_array($base) && strtolower((string) ($base['scheme'] ?? '')) === 'https'
-            ? (int) ($base['port'] ?? 443)
-            : 443;
-        $origin = 'https://' . $host . ($port !== 443 ? ':' . $port : '');
-        $request = (string) ($_SERVER['REQUEST_URI'] ?? '/');
-        try {
-            $requestParts = parse_url($request);
-        } catch (ValueError) {
-            $requestParts = false;
-        }
-
-        if (!is_array($requestParts) || isset($requestParts['host'])
-            || str_contains($request, "\r") || str_contains($request, "\n")) {
-            http_response_code(400);
-            exit('Invalid request URL.');
-        }
-
-        $path = (string) ($requestParts['path'] ?? '/');
-        if (!str_starts_with($path, '/') || str_starts_with($path, '//')) {
-            http_response_code(400);
-            exit('Invalid request URL.');
-        }
-        $query = isset($requestParts['query']) ? '?' . $requestParts['query'] : '';
-
-        header('Location: ' . $origin . $path . $query, true, 308);
-        exit;
+        http_response_code(400);
+        exit('HTTPS is required for setup and sign-in. Configure the host to redirect HTTP to HTTPS and expose HTTPS status to PHP.');
     }
 
     public static function hasSetupToken(): bool

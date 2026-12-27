@@ -45,7 +45,10 @@ web directory. Do not use world-writable permissions such as `777`.
 
 ## Security
 
-- Serve the site over HTTPS and never commit `.env` or `.install-token`.
+- Configure the host to redirect HTTP to HTTPS and report HTTPS status to PHP
+  (`HTTPS=on` or port `443`). The app rejects insecure setup and sign-in
+  requests rather than issuing an absolute HTTPS redirect.
+- Never commit `.env` or `.install-token`.
 - Confirm the host applies the root `.htaccess` so only `public/` is web-visible.
 - Keep `storage/` private and rotate `APP_KEY` only after re-encrypting
   `smtp_password_enc`.
