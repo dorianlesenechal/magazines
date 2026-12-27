@@ -1,8 +1,8 @@
-// PDF.js pinned to pdfjs-dist 5.4.149, served from jsDelivr.
-import * as pdfjsLib from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.149/build/pdf.min.mjs';
+// Keep upload metadata and the reader on the same PDF.js build.
+import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.5.438/pdf.min.mjs';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
-    'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.149/build/pdf.worker.min.mjs';
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.5.438/pdf.worker.min.mjs';
 
 const MAX_FILES = 5;
 let selected = [];
@@ -73,17 +73,49 @@ function parsePdfDate(raw) {
 }
 
 async function readMetadata(file) {
-    const empty = { title: '', author: '', issue_date: '', page_count: 0 };
+    const empty = { title: '', author: '', issue_date: '', page_count: 0, cover: '' };
     let doc = null;
     try {
-        doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-        const { info } = await doc.getMetadata();
-        return {
-            title: clean(info && info.Title),
-            author: clean(info && info.Author),
-            issue_date: parsePdfDate(info && info.CreationDate),
-            page_count: doc.numPages,
-        };
+        doc = await pdfjsLib.getDocument({
+            data: new Uint8Array(await file.arrayBuffer()),
+            isImageDecoderSupported: false,
+        }).promise;
+        const metadata = { ...empty, page_count: doc.numPages };
+        try {
+            const { info } = await doc.getMetadata();
+            metadata.title = clean(info && info.Title);
+            metadata.author = clean(info && info.Author);
+            metadata.issue_date = parsePdfDate(info && info.CreationDate);
+        } catch (err) {
+            console.warn(`Metadata unavailable for ${file.name}`, err);
+        }
+        try {
+            const page = await doc.getPage(1);
+            const baseViewport = page.getViewport({ scale: 1 });
+            let scale = Math.min(400 / baseViewport.width, 1200 / baseViewport.height);
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Canvas rendering is unavailable.');
+
+            for (let attempt = 0; attempt < 4; attempt++) {
+                const viewport = page.getViewport({ scale });
+                canvas.width = Math.max(1, Math.floor(viewport.width));
+                canvas.height = Math.max(1, Math.floor(viewport.height));
+                context.fillStyle = '#fff';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                await page.render({ canvasContext: context, viewport }).promise;
+                metadata.cover = canvas.toDataURL('image/jpeg', 0.65);
+                if (metadata.cover.length <= 200 * 1024) break;
+                metadata.cover = '';
+                scale *= 0.75;
+            }
+            page.cleanup();
+            canvas.width = 0;
+            canvas.height = 0;
+        } catch (err) {
+            console.warn(`Cover unavailable for ${file.name}`, err);
+        }
+        return metadata;
     } catch (err) {
         console.warn(`Metadata unavailable for ${file.name}`, err);
         return empty;
@@ -160,6 +192,20 @@ function init() {
         input.addEventListener('change', () => acceptFiles(input.files));
         form.addEventListener('submit', onSubmit);
     }
+
+    document.querySelectorAll('.review-publication').forEach((publication) => {
+        const date = publication.closest('fieldset')?.querySelector('.review-issue-date');
+        if (!date) return;
+        const syncDateInput = () => {
+            const monthly = publication.selectedOptions[0]?.dataset.periodicity === 'monthly';
+            const oldValue = date.value;
+            date.type = monthly ? 'month' : 'date';
+            if (monthly && /^\d{4}-\d{2}-\d{2}$/.test(oldValue)) date.value = oldValue.slice(0, 7);
+            if (!monthly && /^\d{4}-\d{2}$/.test(oldValue)) date.value = `${oldValue}-01`;
+        };
+        publication.addEventListener('change', syncDateInput);
+        syncDateInput();
+    });
 
     updateCount();
 }

@@ -5,6 +5,7 @@ Personal-use PDF newspaper and magazine reader.
 ## Requirements
 
 - PHP 8.2+ with `pdo_mysql`, `fileinfo`, `openssl`, `mbstring`, and `gd` or `imagick`
+- PHP `curl` and `zip` extensions for in-app GitHub updates
 - MariaDB 10.11 or compatible
 - Composer 2
 - Apache `mod_rewrite` for clean URLs
@@ -45,6 +46,24 @@ directories (typically files `644`, directories `755`). Keep `.env` and
 `.install-token` private, and keep `storage/` writable by PHP outside the public
 web directory. Do not use world-writable permissions such as `777`.
 
+When upgrading an installation created before issue sharing was added, apply
+the new table migration once from the project root:
+
+```sh
+mariadb -u USER -p DATABASE < database/migrations/20261227_issue_shares.sql
+```
+
+Fresh installations already create this table from `database/schema.sql`.
+
+## Updating
+
+Administrators can check for and install the latest published stable GitHub
+release from **Settings → Application updates**. The updater keeps a private
+backup under `storage/updates/` and never replaces `.env`, `vendor/`, or
+`storage/`. It refuses releases that change `composer.json`, `composer.lock`,
+or the initial database schema; those changes require the documented manual
+deployment workflow. PHP must have the `curl` and `zip` extensions enabled.
+
 ## Security
 
 - Configure the host to redirect HTTP to HTTPS and report HTTPS status to PHP
@@ -55,4 +74,4 @@ web directory. Do not use world-writable permissions such as `777`.
   root. If the host requires the project root as document root, it must apply
   the root `.htaccess` and enable `mod_rewrite`.
 - Keep `storage/` private and rotate `APP_KEY` only after re-encrypting
-  `smtp_password_enc`.
+  `smtp_password_enc` and saved share links.

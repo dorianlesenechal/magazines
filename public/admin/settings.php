@@ -19,21 +19,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit('Invalid request. Please reload the page and try again.');
     }
 
-    $adminEmail = trim((string) ($_POST['site_admin_email'] ?? ''));
-    $registrationEnabled = isset($_POST['registration_enabled']);
+    $action = (string) ($_POST['action'] ?? 'save');
+    try {
+        if ($action === 'check_updates') {
+            unset($_SESSION['github_latest_release']);
+            $release = GitHubUpdater::latestRelease();
+            $_SESSION['github_latest_release'] = [
+                'tag' => $release['tag'],
+                'name' => $release['name'],
+                'url' => $release['url'],
+                'published_at' => $release['published_at'],
+            ];
+            $_SESSION['flash'] = ['type' => 'success', 'text' => 'Latest release found: ' . $release['tag'] . '.'];
+            header('Location: settings.php');
+            exit;
+        }
 
-    $values['site_admin_email'] = $adminEmail;
-    $values['registration_enabled'] = $registrationEnabled;
+        if ($action === 'install_update') {
+            $release = $_SESSION['github_latest_release'] ?? null;
+            $tag = $_POST['release_tag'] ?? null;
+            if (!is_array($release) || !is_string($release['tag'] ?? null)
+                || !is_string($tag) || !hash_equals($release['tag'], $tag)) {
+                throw new RuntimeException('Check for updates again before installing a release.');
+            }
 
-    if ($adminEmail === '' || strlen($adminEmail) > 254 || filter_var($adminEmail, FILTER_VALIDATE_EMAIL) === false) {
-        $errors[] = 'Enter a valid administrator email address.';
-    }
+            $backup = GitHubUpdater::installLatest($tag);
+            unset($_SESSION['github_latest_release']);
+            $_SESSION['flash'] = [
+                'type' => 'success',
+                'text' => 'Installed ' . $tag . '. Previous application files are backed up in ' . $backup . '.',
+            ];
+            header('Location: settings.php');
+            exit;
+        }
 
-    if ($errors === []) {
-        Settings::set('site_admin_email', $adminEmail);
-        Settings::set('registration_enabled', $registrationEnabled ? '1' : '0');
+        if ($action !== 'save') {
+            throw new RuntimeException('Unknown settings action.');
+        }
 
-        $_SESSION['flash'] = ['type' => 'success', 'text' => 'Settings saved.'];
+        $adminEmail = trim((string) ($_POST['site_admin_email'] ?? ''));
+        $registrationEnabled = isset($_POST['registration_enabled']);
+        $values['site_admin_email'] = $adminEmail;
+        $values['registration_enabled'] = $registrationEnabled;
+
+        if ($adminEmail === '' || strlen($adminEmail) > 254 || filter_var($adminEmail, FILTER_VALIDATE_EMAIL) === false) {
+            $errors[] = 'Enter a valid administrator email address.';
+        }
+
+        if ($errors === []) {
+            Settings::set('site_admin_email', $adminEmail);
+            Settings::set('registration_enabled', $registrationEnabled ? '1' : '0');
+
+            $_SESSION['flash'] = ['type' => 'success', 'text' => 'Settings saved.'];
+            header('Location: settings.php');
+            exit;
+        }
+    } catch (RuntimeException $e) {
+        $_SESSION['flash'] = ['type' => 'error', 'text' => $e->getMessage()];
         header('Location: settings.php');
         exit;
     }
@@ -41,6 +83,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
+$latestRelease = $_SESSION['github_latest_release'] ?? null;
+$installedVersion = Settings::get('github_installed_version', '');
 
 Layout::head('Settings');
 ?>
@@ -59,6 +103,42 @@ Layout::head('Settings');
     </div>
 </section>
 
+<section class="settings-section" aria-labelledby="updates-heading">
+    <h2 id="updates-heading">Application updates</h2>
+    <p class="settings-help">
+        Installed release: <?= $h($installedVersion !== '' ? $installedVersion : 'not recorded') ?>.
+        Updates are downloaded from the latest published GitHub release.
+    </p>
+    <p class="settings-help">
+        The updater preserves a private backup in <code>storage/updates/</code>.
+        It does not update Composer dependencies or database schemas; releases that change either are rejected.
+    </p>
+
+    <?php if (is_array($latestRelease) && is_string($latestRelease['tag'] ?? null)): ?>
+        <p>
+            Latest checked release:
+            <a href="<?= $h(is_string($latestRelease['url'] ?? null) ? $latestRelease['url'] : '') ?>"
+               target="_blank" rel="noopener noreferrer">
+                <?= $h(is_string($latestRelease['name'] ?? null) ? $latestRelease['name'] : $latestRelease['tag']) ?>
+                (<?= $h($latestRelease['tag']) ?>)
+            </a>
+        </p>
+        <form method="post" action="settings.php"
+              onsubmit="return confirm('Install this release and replace the application files? A backup will be kept in storage/updates/.');">
+            <input type="hidden" name="_csrf" value="<?= $h(Csrf::token()) ?>">
+            <input type="hidden" name="action" value="install_update">
+            <input type="hidden" name="release_tag" value="<?= $h($latestRelease['tag']) ?>">
+            <button type="submit" class="btn btn-primary">Install latest release</button>
+        </form>
+    <?php endif; ?>
+
+    <form method="post" action="settings.php">
+        <input type="hidden" name="_csrf" value="<?= $h(Csrf::token()) ?>">
+        <input type="hidden" name="action" value="check_updates">
+        <button type="submit" class="btn btn--secondary">Check for updates</button>
+    </form>
+</section>
+
 <?php if ($flash !== null): ?>
     <div class="alert alert-<?= $h($flash['type']) ?>" role="status"><?= $h($flash['text']) ?></div>
 <?php endif; ?>
@@ -69,6 +149,7 @@ Layout::head('Settings');
 
 <form method="post" action="settings.php" novalidate>
     <input type="hidden" name="_csrf" value="<?= $h(Csrf::token()) ?>">
+    <input type="hidden" name="action" value="save">
 
     <div class="field">
         <label for="site_admin_email">Administrator email</label>

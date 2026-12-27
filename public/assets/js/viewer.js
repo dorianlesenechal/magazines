@@ -235,6 +235,22 @@ btnStatus.addEventListener('click', () => {
     setStatus(view.status === 'read' ? 'unread' : 'read');
 });
 
+const shareCopyButton = document.getElementById('share-copy');
+shareCopyButton?.addEventListener('click', async () => {
+    const input = document.getElementById('share-url');
+    const status = document.getElementById('share-copy-status');
+    if (!input || !status) return;
+
+    try {
+        await navigator.clipboard.writeText(input.value);
+        status.textContent = 'Copied.';
+    } catch {
+        input.focus();
+        input.select();
+        status.textContent = 'Select and copy the link.';
+    }
+});
+
 document.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const tag = event.target?.tagName;
@@ -275,7 +291,11 @@ async function init() {
     updateStatusButton();
 
     try {
-        view.pdf = await pdfjsLib.getDocument({ url: cfg.pdfUrl, withCredentials: true }).promise;
+        view.pdf = await pdfjsLib.getDocument({
+            url: cfg.pdfUrl,
+            withCredentials: true,
+            isImageDecoderSupported: false,
+        }).promise;
     } catch (err) {
         showError('The issue could not be loaded.');
         console.error(err);

@@ -18,4 +18,20 @@ final class IssueTest extends TestCase
             'title' => 'Test issue',
         ], 'not-a-stored-pdf.pdf', null);
     }
+
+    public function testMonthlyIssueDateUsesOnlyTheMonthAndYear(): void
+    {
+        self::assertSame('2026-03-01', Issues::normaliseDate('2026-03', 'monthly'));
+    }
+
+    public function testNonMonthlyIssueDateKeepsItsSpecificDay(): void
+    {
+        self::assertSame('2026-03-17', Issues::normaliseDate('2026-03-17', 'weekly'));
+    }
+
+    public function testMonthlyIssueDateRejectsSpecificDays(): void
+    {
+        $this->expectException(IssueException::class);
+        Issues::normaliseDate('2026-03-17', 'monthly');
+    }
 }

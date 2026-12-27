@@ -14,7 +14,7 @@ $pdo = Db::pdo();
 // Issues the user has interacted with, most recently updated first.
 $stmt = $pdo->prepare(
     'SELECT i.id, i.issue_number, i.issue_date, i.title, i.is_special,
-            p.name AS publication_name,
+            p.name AS publication_name, p.periodicity,
             (i.cover_mime IS NOT NULL) AS has_cover,
             s.status, s.last_page, s.updated_at
      FROM user_issue_state s

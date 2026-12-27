@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Library: filterable issue list with query-string filters.
  * Expects: $issues, $publications (id, name), $statuses (value => label),
- *          $filters (publication, status, subscriber, out_of_print).
+ *          $filters (publication, status, subscriber, out_of_print), $view.
  * Body only. The app layout wraps this output.
  */
 
@@ -12,9 +12,9 @@ declare(strict_types=1);
 /** @var list<array{id: int, name: string}> $publications */
 /** @var array<string, string> $statuses */
 /** @var array{publication: ?int, status: string, subscriber: ?int, out_of_print: ?int} $filters */
+/** @var 'grid'|'list' $view */
 
 $e = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$formatDate = static fn(string $date): string => (new DateTimeImmutable($date))->format('j M Y');
 
 // Yes/No select options map to 1/0 in the query string. Empty means "any".
 $yesNo = static fn(?int $value, int $expected): string => $value === $expected ? ' selected' : '';
@@ -30,6 +30,7 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
 </section>
 
 <form class="filters admin-panel" method="get">
+    <input type="hidden" name="view" value="<?= $e($view) ?>">
     <div class="field">
         <label class="field__label" for="filter-publication">Publication</label>
         <select class="select" id="filter-publication" name="publication">
@@ -86,7 +87,23 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
         <p>No issues match these filters.</p>
     </div>
 <?php else: ?>
-    <ul class="kiosk-grid library-grid" role="list">
+    <?php
+    $viewParams = array_filter([
+        'publication' => $filters['publication'],
+        'status' => $filters['status'],
+        'subscriber' => $filters['subscriber'],
+        'out_of_print' => $filters['out_of_print'],
+    ], static fn(mixed $value): bool => $value !== null && $value !== '');
+    ?>
+    <nav class="library-view-toggle" aria-label="Issue display">
+        <a class="btn<?= $view === 'grid' ? ' btn-primary' : ' btn--ghost' ?>"
+           href="?<?= $e(http_build_query($viewParams + ['view' => 'grid'])) ?>"
+           aria-current="<?= $view === 'grid' ? 'page' : 'false' ?>">Grid</a>
+        <a class="btn<?= $view === 'list' ? ' btn-primary' : ' btn--ghost' ?>"
+           href="?<?= $e(http_build_query($viewParams + ['view' => 'list'])) ?>"
+           aria-current="<?= $view === 'list' ? 'page' : 'false' ?>">List</a>
+    </nav>
+    <ul class="kiosk-grid library-grid<?= $view === 'list' ? ' library-grid--list' : '' ?>" role="list">
         <?php foreach ($issues as $issue): ?>
             <li>
                 <a class="library-book" href="<?= $e($issue['detail_url']) ?>">
@@ -98,7 +115,7 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
                         <?php endif; ?>
                     </span>
                     <span class="library-book__title"><?= $e($issue['title'] ?: $issue['issue_number']) ?></span>
-                    <span class="library-book__meta"><?= $e($issue['publication_name']) ?> · <?= $e($formatDate((string) $issue['issue_date'])) ?></span>
+                    <span class="library-book__meta"><?= $e($issue['publication_name']) ?> · <?= $e($issue['date_label']) ?></span>
                     <span class="badge badge--<?= $e($issue['status']) ?>"><?= $e($issue['status_label']) ?></span>
                 </a>
             </li>

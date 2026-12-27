@@ -11,7 +11,6 @@ declare(strict_types=1);
 /** @var ?string $resumeUrl */
 
 $e = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$formatDate = static fn(string $date): string => (new DateTimeImmutable($date))->format('j M Y');
 $formatDateTime = static fn(string $date): string => (new DateTimeImmutable($date))->format('j M Y, H:i');
 ?>
 <section class="page-header">
@@ -46,7 +45,7 @@ $formatDateTime = static fn(string $date): string => (new DateTimeImmutable($dat
                         <p class="card__publication"><?= $e($issue['publication_name']) ?></p>
                         <p class="card__title"><?= $e($issue['title'] ?: $issue['issue_number']) ?></p>
                         <p class="card__meta">
-                            <?= $e($formatDate((string) $issue['issue_date'])) ?>
+                            <?= $e($issue['date_label']) ?>
                             · Page <?= $e((int) $issue['last_page']) ?>
                         </p>
                         <p class="card__meta">Updated <?= $e($formatDateTime((string) $issue['updated_at'])) ?></p>

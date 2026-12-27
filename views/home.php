@@ -10,7 +10,6 @@ declare(strict_types=1);
 /** @var list<array<string, mixed>> $issues */
 
 $e = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$formatDate = static fn(string $date): string => (new DateTimeImmutable($date))->format('j M Y');
 $continueReading = $continueIssues ?? array_values(array_filter(
     $issues,
     static fn(array $issue): bool => $issue['status'] === 'in_progress'
@@ -66,7 +65,7 @@ $cover = static function (array $issue) use ($e): string {
                                 <span class="continue-card__copy">
                                     <span class="card__publication"><?= $e($issue['publication_name']) ?></span>
                                     <span class="card__title"><?= $e($issue['title'] ?: $issue['issue_number']) ?></span>
-                                    <span class="card__meta"><?= $e($formatDate((string) $issue['issue_date'])) ?></span>
+                                    <span class="card__meta"><?= $e($issue['date_label']) ?></span>
                                 </span>
                                 <span class="continue-card__arrow" aria-hidden="true">›</span>
                             </a>

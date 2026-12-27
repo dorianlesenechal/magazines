@@ -28,6 +28,10 @@ if (!is_string($status) || !array_key_exists($status, ISSUE_STATUS_LABELS)) {
 
 $subscriber = $flag('subscriber');
 $outOfPrint = $flag('out_of_print');
+$view = $_GET['view'] ?? 'grid';
+if (!is_string($view) || !in_array($view, ['grid', 'list'], true)) {
+    $view = 'grid';
+}
 
 $where = [];
 $params = ['uid' => $uid];
@@ -50,7 +54,7 @@ if ($outOfPrint !== null) {
 }
 
 $sql = 'SELECT i.id, i.issue_number, i.issue_date, i.title, i.is_special,
-               p.name AS publication_name,
+               p.name AS publication_name, p.periodicity,
                (i.cover_mime IS NOT NULL) AS has_cover,
                COALESCE(s.status, \'unread\') AS status
         FROM issues i
@@ -68,8 +72,9 @@ $issues = array_map('decorate_issue', $stmt->fetchAll());
 return View::render('library', [
     'title'        => 'Library',
     'issues'       => $issues,
-    'publications' => Publications::all(),
+    'publications' => Publications::list(),
     'statuses'     => ISSUE_STATUS_LABELS,
+    'view'         => $view,
     'filters'      => [
         'publication'  => $publicationId,
         'status'       => $status,

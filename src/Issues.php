@@ -17,7 +17,7 @@ final class Issues
      */
     public static function all(?int $publicationId = null): array
     {
-        $sql = 'SELECT i.id, i.publication_id, p.name AS publication_name, i.issue_number,
+        $sql = 'SELECT i.id, i.publication_id, p.name AS publication_name, p.periodicity, i.issue_number,
                        i.issue_date, i.is_special, i.title, i.pdf_path, i.cover_mime, i.page_count
                 FROM issues i
                 JOIN publications p ON p.id = i.publication_id';
@@ -57,7 +57,6 @@ final class Issues
      */
     public static function create(array $data, string $pdfPath, ?array $cover): int
     {
-        $v = self::normalise($data);
         $storage = realpath(self::storageDir());
         $file = realpath(self::storageDir() . DIRECTORY_SEPARATOR . $pdfPath);
         if (preg_match('/^[a-f0-9]{32}\.pdf$/', $pdfPath) !== 1
@@ -66,6 +65,7 @@ final class Issues
             || !str_starts_with($file, $storage . DIRECTORY_SEPARATOR)) {
             throw new IssueException('Upload a PDF before creating an issue.');
         }
+        $v = self::normalise($data);
 
         $sql = 'INSERT INTO issues
                     (publication_id, issue_number, issue_date, is_special, title, pdf_path, cover, cover_mime)
@@ -124,22 +124,47 @@ final class Issues
     /**
      * Deletes the row and its PDF file (only if it lies inside the storage directory).
      */
-    public static function delete(int $id): void
+    public static function delete(int $id): bool
     {
         $stmt = Db::pdo()->prepare('SELECT pdf_path FROM issues WHERE id = :id');
         $stmt->execute(['id' => $id]);
         $pdfPath = $stmt->fetchColumn();
+        if (!is_string($pdfPath) || $pdfPath === '') {
+            return false;
+        }
 
         $del = Db::pdo()->prepare('DELETE FROM issues WHERE id = :id');
         $del->execute(['id' => $id]);
+        if ($del->rowCount() === 0) {
+            return false;
+        }
 
-        if (is_string($pdfPath) && $pdfPath !== '') {
-            $storage = realpath(self::storageDir());
-            $file = realpath($pdfPath);
-            if ($storage !== false && $file !== false && str_starts_with($file, $storage . DIRECTORY_SEPARATOR)) {
-                @unlink($file);
+        $storage = realpath(self::storageDir());
+        $file = realpath(self::storageDir() . DIRECTORY_SEPARATOR . $pdfPath);
+        if ($storage !== false && $file !== false && str_starts_with($file, $storage . DIRECTORY_SEPARATOR)) {
+            if (!@unlink($file)) {
+                error_log('Issue deleted from database but its PDF could not be removed: ' . $file);
             }
         }
+
+        return true;
+    }
+
+    public static function normaliseDate(string $date, string $periodicity): string
+    {
+        if ($periodicity === 'monthly') {
+            $parsed = DateTimeImmutable::createFromFormat('!Y-m', $date);
+            if ($parsed === false || $parsed->format('Y-m') !== $date) {
+                throw new IssueException('For monthly publications, enter the issue month and year.');
+            }
+            return $date . '-01';
+        }
+
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        if ($parsed === false || $parsed->format('Y-m-d') !== $date) {
+            throw new IssueException('Please enter a valid issue date.');
+        }
+        return $date;
     }
 
     private static function storageDir(): string
@@ -163,11 +188,13 @@ final class Issues
             throw new IssueException('Issue number is required (max 64 characters).');
         }
 
-        $issueDate = trim((string) ($data['issue_date'] ?? ''));
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $issueDate);
-        if ($date === false || $date->format('Y-m-d') !== $issueDate) {
-            throw new IssueException('Please enter a valid issue date.');
+        $periodicityStmt = Db::pdo()->prepare('SELECT periodicity FROM publications WHERE id = :id');
+        $periodicityStmt->execute(['id' => $publicationId]);
+        $periodicity = $periodicityStmt->fetchColumn();
+        if (!is_string($periodicity)) {
+            throw new IssueException('The selected publication does not exist.');
         }
+        $issueDate = self::normaliseDate(trim((string) ($data['issue_date'] ?? '')), $periodicity);
 
         $title = trim((string) ($data['title'] ?? ''));
         if ($title === '' || mb_strlen($title) > 255) {

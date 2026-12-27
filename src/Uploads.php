@@ -182,7 +182,7 @@ final class Uploads
         unset($_SESSION[self::SESSION_KEY][$tempId]);
     }
 
-    /** @return array{title:string,author:string,issue_date:string,page_count:int} */
+    /** @return array{title:string,author:string,issue_date:string,page_count:int,cover:string} */
     private static function cleanMeta(array $m): array
     {
         $str = static fn(mixed $v): string => is_string($v) ? mb_substr(trim($v), 0, 200) : '';
@@ -196,12 +196,19 @@ final class Uploads
         }
 
         $pages = filter_var($m['page_count'] ?? 0, FILTER_VALIDATE_INT);
+        $cover = $m['cover'] ?? '';
+        if (!is_string($cover)
+            || strlen($cover) > 1024 * 1024
+            || preg_match('/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/D', $cover) !== 1) {
+            $cover = '';
+        }
 
         return [
             'title' => $str($m['title'] ?? null),
             'author' => $str($m['author'] ?? null),
             'issue_date' => $date,
             'page_count' => is_int($pages) && $pages >= 0 ? $pages : 0,
+            'cover' => $cover,
         ];
     }
 }

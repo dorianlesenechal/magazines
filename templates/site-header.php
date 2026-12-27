@@ -9,6 +9,11 @@ if ($siteLogoSvg === null) {
     throw new RuntimeException('The site logo could not be prepared.');
 }
 $siteLogoSvg = str_replace('fill:#fff;', 'fill:currentColor;', $siteLogoSvg);
+$siteLogoSvg = str_replace(
+    ["'STAMPA-Regular', 'STAMPA'", "'Novela-DisplayRegular', 'Novela'"],
+    'var(--font-sans)',
+    $siteLogoSvg
+);
 
 $navUser = class_exists('Auth', false) ? Auth::user() : null;
 $navBasePath = rtrim((string) ($siteBasePath ?? ''), '/');
@@ -40,6 +45,13 @@ $navItems = [
         'mobile' => true,
         'icon' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
     ],
+    [
+        'label' => 'My settings',
+        'path' => '/settings.php',
+        'matches' => ['/settings.php'],
+        'mobile' => true,
+        'icon' => '<path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="m19.4 15 .1.1a1.8 1.8 0 1 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 1 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 1 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 1 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 1 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 1 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 1 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 1 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3z"/>',
+    ],
 ];
 
 if (is_array($navUser) && ($navUser['role'] ?? '') === 'admin') {
@@ -65,7 +77,7 @@ if (is_array($navUser) && ($navUser['role'] ?? '') === 'admin') {
         'icon' => '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>',
     ];
     $navItems[] = [
-        'label' => 'Settings',
+        'label' => 'Admin settings',
         'path' => '/admin/settings.php',
         'matches' => ['/admin/settings.php', '/admin/mail.php'],
         'mobile' => true,

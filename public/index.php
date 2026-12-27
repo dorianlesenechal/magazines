@@ -132,6 +132,9 @@ function decorate_issue(array $row): array
     $row['id'] = $id;
     $row['status'] = $status;
     $row['status_label'] = ISSUE_STATUS_LABELS[$status] ?? ISSUE_STATUS_LABELS['unread'];
+    $row['date_label'] = ($row['periodicity'] ?? null) === 'monthly'
+        ? (new DateTimeImmutable((string) $row['issue_date']))->format('m/Y')
+        : (new DateTimeImmutable((string) $row['issue_date']))->format('j M Y');
     $row['cover_url'] = !empty($row['has_cover']) ? app_url('/cover.php?issue=' . $id) : null;
     $row['detail_url'] = app_url('/viewer.php?id=' . $id);
 
@@ -147,7 +150,7 @@ function home_page(): string
 
     $stmt = Db::pdo()->prepare(
         'SELECT i.id, i.issue_number, i.issue_date, i.title, i.is_special,
-                p.name AS publication_name,
+                p.name AS publication_name, p.periodicity,
                 (i.cover_mime IS NOT NULL) AS has_cover,
                 COALESCE(s.status, \'unread\') AS status
          FROM issues i
@@ -162,7 +165,7 @@ function home_page(): string
 
     $stmt = Db::pdo()->prepare(
         'SELECT i.id, i.issue_number, i.issue_date, i.title, i.is_special,
-                p.name AS publication_name,
+                p.name AS publication_name, p.periodicity,
                 (i.cover_mime IS NOT NULL) AS has_cover,
                 s.status
          FROM user_issue_state s

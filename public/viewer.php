@@ -13,6 +13,35 @@ if ($issueId === false || $issueId === null || $issueId < 1) {
     exit('Issue not found.');
 }
 
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+        http_response_code(419);
+        exit('Invalid request. Please reload the page and try again.');
+    }
+
+    $postedIssueId = filter_var($_POST['issue_id'] ?? null, FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1],
+    ]);
+    $duration = $_POST['duration'] ?? null;
+    if ($postedIssueId !== $issueId || !is_string($duration)) {
+        http_response_code(400);
+        exit('Invalid share request.');
+    }
+
+    try {
+        $shareUrl = IssueShares::create((int) $user['id'], $issueId, $duration);
+        $_SESSION['created_issue_share'] = ['issue_id' => $issueId, 'url' => $shareUrl];
+    } catch (PDOException $e) {
+        app_log_throwable($e);
+        $_SESSION['issue_share_error'] = ['issue_id' => $issueId, 'text' => 'The share link could not be created. Please try again.'];
+    } catch (InvalidArgumentException | IssueShareException $e) {
+        $_SESSION['issue_share_error'] = ['issue_id' => $issueId, 'text' => $e->getMessage()];
+    }
+
+    header('Location: viewer.php?id=' . $issueId, true, 303);
+    exit;
+}
+
 // Load issue and its publication.
 $stmt = $pdo->prepare(
     'SELECT i.id, i.issue_number, i.issue_date, i.title, i.page_count,
@@ -46,6 +75,15 @@ if ($pageCount > 0) {
 
 $basePath = rtrim((string) (parse_url(APP_BASE_URL, PHP_URL_PATH) ?: ''), '/');
 $csrfToken = Csrf::token();
+$createdShare = $_SESSION['created_issue_share'] ?? null;
+$shareError = $_SESSION['issue_share_error'] ?? null;
+unset($_SESSION['created_issue_share'], $_SESSION['issue_share_error']);
+$createdShareUrl = is_array($createdShare) && (int) ($createdShare['issue_id'] ?? 0) === $issueId
+    ? (string) ($createdShare['url'] ?? '')
+    : '';
+$shareErrorText = is_array($shareError) && (int) ($shareError['issue_id'] ?? 0) === $issueId
+    ? (string) ($shareError['text'] ?? '')
+    : '';
 $title     = $issue['publication_name'] . ' — ' . $issue['issue_number'];
 $pdfUrl    = $basePath . '/pdf.php?id=' . $issueId;
 $endpoint  = $basePath . '/api/reading-state.php';
@@ -105,12 +143,42 @@ $endpoint  = $basePath . '/api/reading-state.php';
                 <span id="status-label"><?= $status === 'read' ? 'Mark unread' : 'Mark read' ?></span>
             </button>
         </div>
+        <details class="viewer-share">
+            <summary class="btn btn--secondary">Share issue</summary>
+            <form method="post" action="viewer.php?id=<?= (int) $issueId ?>" class="viewer-share__form">
+                <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="issue_id" value="<?= (int) $issueId ?>">
+                <label for="share-duration">Link validity</label>
+                <select id="share-duration" name="duration" class="select">
+                    <option value="15_days">15 days</option>
+                    <option value="1_month">1 month</option>
+                    <option value="forever">Forever</option>
+                </select>
+                <button type="submit" class="btn btn-primary">Create share link</button>
+                <p class="hint">Anyone with the link can read this issue without signing in.</p>
+            </form>
+        </details>
     </header>
+
+    <?php if ($createdShareUrl !== '' || $shareErrorText !== ''): ?>
+        <section class="viewer-share-result" aria-live="polite">
+            <?php if ($createdShareUrl !== ''): ?>
+                <p>Share link created. Anyone with this link can read the issue until it expires.</p>
+                <label class="visually-hidden" for="share-url">Share link</label>
+                <input id="share-url" type="url" readonly value="<?= htmlspecialchars($createdShareUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                <button type="button" class="btn btn-primary" id="share-copy">Copy link</button>
+                <span id="share-copy-status" role="status"></span>
+            <?php else: ?>
+                <p role="alert"><?= htmlspecialchars($shareErrorText, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></p>
+            <?php endif; ?>
+        </section>
+    <?php endif; ?>
 
     <div class="viewer__stage" id="stage">
         <canvas id="pdf-canvas" aria-label="<?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?>"></canvas>
         <p class="viewer__error" id="viewer-error" role="alert" hidden></p>
     </div>
+
 </main>
 
 <script type="module" src="<?= htmlspecialchars($basePath . '/assets/js/viewer.js', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"></script>

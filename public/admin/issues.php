@@ -41,6 +41,19 @@ if ($id > 0) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!Csrf::verify($_POST['_csrf'] ?? null)) {
         $errors[] = 'Your session has expired. Please try again.';
+    } elseif (($_POST['action'] ?? '') === 'delete') {
+        $deleteId = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+        if ($deleteId === false) {
+            $errors[] = 'Choose a valid issue to delete.';
+        } elseif (!Issues::delete((int) $deleteId)) {
+            $errors[] = 'Issue not found.';
+        } else {
+            $_SESSION['flash'] = 'Issue deleted.';
+            header('Location: issues.php');
+            exit;
+        }
     } elseif ($editing === null) {
         $errors[] = 'Create issues by uploading their PDF files.';
     } else {
@@ -73,8 +86,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
 
-$publications = Db::pdo()->query('SELECT id, name FROM publications ORDER BY name')->fetchAll();
+$publications = Db::pdo()->query('SELECT id, name, periodicity FROM publications ORDER BY name')->fetchAll();
 $issues = Issues::all();
+$selectedPeriodicity = 'irregular';
+foreach ($publications as $publication) {
+    if ((string) $publication['id'] === (string) $values['publication_id']) {
+        $selectedPeriodicity = (string) $publication['periodicity'];
+        break;
+    }
+}
 $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'issues.php';
 ?>
 <!doctype html>
@@ -111,10 +131,10 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
 
         <label>
             Publication
-            <select name="publication_id" required>
+            <select name="publication_id" id="issue-publication" required>
                 <option value="">Select a publication</option>
                 <?php foreach ($publications as $pub): ?>
-                    <option value="<?= (int) $pub['id'] ?>"
+                    <option value="<?= (int) $pub['id'] ?>" data-periodicity="<?= e($pub['periodicity']) ?>"
                         <?= (string) $values['publication_id'] === (string) $pub['id'] ? 'selected' : '' ?>>
                         <?= e($pub['name']) ?>
                     </option>
@@ -130,8 +150,8 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
 
         <label>
             Issue date
-            <input type="date" name="issue_date" required
-                   value="<?= e($values['issue_date']) ?>">
+            <input type="<?= $selectedPeriodicity === 'monthly' ? 'month' : 'date' ?>" id="issue-date" name="issue_date" required
+                   value="<?= e($selectedPeriodicity === 'monthly' ? substr((string) $values['issue_date'], 0, 7) : $values['issue_date']) ?>">
         </label>
 
         <label>
@@ -178,17 +198,41 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
             <tbody>
             <?php foreach ($issues as $issue): ?>
                 <tr>
-                    <td><?= e($issue['issue_date']) ?></td>
+                    <td><?= e($issue['periodicity'] === 'monthly' ? (new DateTimeImmutable((string) $issue['issue_date']))->format('m/Y') : $issue['issue_date']) ?></td>
                     <td><?= e($issue['publication_name']) ?></td>
                     <td><?= e($issue['issue_number']) ?></td>
                     <td><?= e($issue['title']) ?></td>
                     <td><?= $issue['is_special'] ? 'Yes' : 'No' ?></td>
-                    <td><a href="issues.php?id=<?= (int) $issue['id'] ?>">Edit</a></td>
+                    <td>
+                        <a href="issues.php?id=<?= (int) $issue['id'] ?>">Edit</a>
+                        <form method="post" action="issues.php" class="inline"
+                              onsubmit="return confirm('Delete this issue and its PDF? This cannot be undone.');">
+                            <?= Csrf::field() ?>
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="id" value="<?= (int) $issue['id'] ?>">
+                            <button type="submit" class="danger">Delete</button>
+                        </form>
+                    </td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
         </table>
     </div>
 </main>
+<script>
+(() => {
+    const publication = document.getElementById('issue-publication');
+    const date = document.getElementById('issue-date');
+    if (!publication || !date) return;
+    const updateDateInput = () => {
+        const monthly = publication.selectedOptions[0]?.dataset.periodicity === 'monthly';
+        const oldValue = date.value;
+        date.type = monthly ? 'month' : 'date';
+        if (monthly && /^\d{4}-\d{2}-\d{2}$/.test(oldValue)) date.value = oldValue.slice(0, 7);
+        if (!monthly && /^\d{4}-\d{2}$/.test(oldValue)) date.value = `${oldValue}-01`;
+    };
+    publication.addEventListener('change', updateDateInput);
+})();
+</script>
 </body>
 </html>

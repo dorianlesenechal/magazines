@@ -24,10 +24,11 @@ function saveReviewed(array $rows): array
     $errors = [];
     $rowValues = [];
 
-    $pubStmt = $pdo->prepare('SELECT id FROM publications WHERE id = ? LIMIT 1');
+    $pubStmt = $pdo->prepare('SELECT id, periodicity FROM publications WHERE id = ? LIMIT 1');
     $insStmt = $pdo->prepare(
-        'INSERT INTO issues (publication_id, issue_number, issue_date, is_special, title, pdf_path, page_count)
-         VALUES (?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO issues
+            (publication_id, issue_number, issue_date, is_special, title, pdf_path, page_count, cover, cover_mime)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
 
     foreach ($rows as $tempId => $row) {
@@ -50,27 +51,51 @@ function saveReviewed(array $rows): array
         $pageRaw = trim((string) ($row['page_count'] ?? ''));
         $pageCount = $pageRaw === '' ? 0 : filter_var($pageRaw, FILTER_VALIDATE_INT);
 
-        $dateObj = DateTimeImmutable::createFromFormat('!Y-m-d', $issueDate);
+        $publication = null;
 
         if (!is_int($publicationId) || $publicationId < 1) {
             $rowError = 'Choose a publication.';
         } elseif ($issueNumber === '' || mb_strlen($issueNumber) > 50) {
             $rowError = 'Issue number is required (max 50 characters).';
-        } elseif ($dateObj === false || $dateObj->format('Y-m-d') !== $issueDate) {
-            $rowError = 'Issue date must be a valid date.';
         } elseif ($title === '' || mb_strlen($title) > 200) {
             $rowError = 'Title is required (max 200 characters).';
         } elseif (!is_int($pageCount) || $pageCount < 0) {
             $rowError = 'Page count must be a whole number.';
         } else {
             $pubStmt->execute([$publicationId]);
-            if ($pubStmt->fetchColumn() === false) {
+            $publication = $pubStmt->fetch(PDO::FETCH_ASSOC);
+            if ($publication === false) {
                 $rowError = 'Publication not found.';
+            } else {
+                try {
+                    $issueDate = Issues::normaliseDate($issueDate, (string) $publication['periodicity']);
+                } catch (IssueException $ex) {
+                    $rowError = $ex->getMessage();
+                }
             }
         }
 
         if ($rowError === null) {
+            $warning = null;
             try {
+                $cover = null;
+                $coverMime = null;
+                $coverDataUrl = $pending['meta']['cover'] ?? '';
+                if (is_string($coverDataUrl) && $coverDataUrl !== '') {
+                    $encoded = substr($coverDataUrl, strlen('data:image/jpeg;base64,'));
+                    $coverBytes = base64_decode($encoded, true);
+                    if ($coverBytes !== false) {
+                        try {
+                            $processed = Images::process($coverBytes);
+                            $cover = $processed['data'];
+                            $coverMime = $processed['mime'];
+                        } catch (RuntimeException $ex) {
+                            error_log('Cover extraction failed for ' . $label . ': ' . $ex->getMessage());
+                            $warning = "{$label}: the issue was saved, but its cover could not be processed.";
+                        }
+                    }
+                }
+
                 $insStmt->execute([
                     $publicationId,
                     $issueNumber,
@@ -79,10 +104,15 @@ function saveReviewed(array $rows): array
                     $title,
                     $pending['file'], // random file name, resolved inside storage/pdfs
                     $pageCount,
+                    $cover,
+                    $coverMime,
                 ]);
                 Uploads::forget($tempId);
                 unset($rowValues[$tempId]);
                 $saved++;
+                if ($warning !== null) {
+                    $errors[] = $warning;
+                }
                 continue;
             } catch (PDOException $ex) {
                 if ($ex->getCode() === '23000') {
@@ -159,7 +189,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $pending = Uploads::pending();
 $publications = [];
-$stmt = Db::pdo()->prepare('SELECT id, name FROM publications ORDER BY name');
+$stmt = Db::pdo()->prepare('SELECT id, name, periodicity FROM publications ORDER BY name');
 $stmt->execute();
 $publications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -217,10 +247,10 @@ $maxMb = (int) (getenv('UPLOAD_MAX_MB') ?: 100);
                     <legend><?= e($p['name']) ?></legend>
 
                     <label>Publication
-                        <select name="issues[<?= e($tempId) ?>][publication_id]" required>
+                        <select name="issues[<?= e($tempId) ?>][publication_id]" class="review-publication" required>
                             <option value="">Choose…</option>
                             <?php foreach ($publications as $pub): ?>
-                                <option value="<?= e($pub['id']) ?>"
+                                <option value="<?= e($pub['id']) ?>" data-periodicity="<?= e($pub['periodicity']) ?>"
                                     <?= ((string) $v['publication_id'] === (string) $pub['id']) ? 'selected' : '' ?>>
                                     <?= e($pub['name']) ?>
                                 </option>
@@ -233,7 +263,7 @@ $maxMb = (int) (getenv('UPLOAD_MAX_MB') ?: 100);
                     </label>
 
                     <label>Issue date
-                        <input type="date" name="issues[<?= e($tempId) ?>][issue_date]" value="<?= e($v['issue_date']) ?>" required>
+                        <input type="date" class="review-issue-date" name="issues[<?= e($tempId) ?>][issue_date]" value="<?= e($v['issue_date']) ?>" required>
                     </label>
 
                     <label>Title

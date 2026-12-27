@@ -46,5 +46,6 @@ require_once $root . '/src/Uploads.php';
 require_once $root . '/src/Mailer.php';
 require_once $root . '/src/Installer.php';
 require_once $root . '/src/Issues.php';
+require_once $root . '/src/IssueShares.php';
 require_once $root . '/src/Router.php';
 require_once $root . '/src/View.php';
