@@ -139,7 +139,7 @@ function decorate_issue(array $row): array
 }
 
 /**
- * Home: grid of the latest issues by issue_date, with status for the current user.
+ * Home: latest issues and the current user's active reading, with status.
  */
 function home_page(): string
 {
@@ -160,16 +160,34 @@ function home_page(): string
 
     $issues = array_map('decorate_issue', $stmt->fetchAll());
 
+    $stmt = Db::pdo()->prepare(
+        'SELECT i.id, i.issue_number, i.issue_date, i.title, i.is_special,
+                p.name AS publication_name,
+                (i.cover_mime IS NOT NULL) AS has_cover,
+                s.status
+         FROM user_issue_state s
+         JOIN issues i ON i.id = s.issue_id
+         JOIN publications p ON p.id = i.publication_id
+         WHERE s.user_id = :uid AND s.status = \'in_progress\'
+         ORDER BY s.updated_at DESC, i.id DESC
+         LIMIT 8'
+    );
+    $stmt->execute(['uid' => (int) $user['id']]);
+    $continueIssues = array_map('decorate_issue', $stmt->fetchAll());
+
     return View::render('home', [
-        'title'  => 'Home',
-        'issues' => $issues,
+        'title'          => 'Home',
+        'issues'         => $issues,
+        'continueIssues' => $continueIssues,
     ]);
 }
 
 $router = new Router();
 
 $router->get('/', static fn(): string => home_page());
-$router->get('/library', static fn(): string => require APP_ROOT . '/public/library.php');
+$libraryPage = static fn(): string => require APP_ROOT . '/public/library.php';
+$router->get('/library', $libraryPage);
+$router->get('/library.php', $libraryPage);
 $router->get('/recent', static fn(): string => require APP_ROOT . '/public/recent.php');
 
 // Compute the request path relative to the base path from APP_BASE_URL.

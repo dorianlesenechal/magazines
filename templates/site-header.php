@@ -36,7 +36,7 @@ $navItems = [
     [
         'label' => 'Library',
         'path' => '/library',
-        'matches' => ['/library'],
+        'matches' => ['/library', '/library.php'],
         'mobile' => true,
         'icon' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
     ],
@@ -67,9 +67,16 @@ if (is_array($navUser) && ($navUser['role'] ?? '') === 'admin') {
     $navItems[] = [
         'label' => 'Settings',
         'path' => '/admin/settings.php',
-        'matches' => ['/admin/settings.php', '/admin/mail.php', '/admin/users.php'],
+        'matches' => ['/admin/settings.php', '/admin/mail.php'],
         'mobile' => true,
         'icon' => '<path d="M4 21v-7m0-4V3"/><path d="M12 21v-9m0-4V3"/><path d="M20 21v-5m0-4V3"/><path d="M2 14h4m4-4h4m4 6h4"/>',
+    ];
+    $navItems[] = [
+        'label' => 'Users',
+        'path' => '/admin/users.php',
+        'matches' => ['/admin/users.php'],
+        'mobile' => true,
+        'icon' => '<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     ];
 }
 

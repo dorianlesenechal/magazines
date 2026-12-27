@@ -87,7 +87,7 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
 </head>
 <body>
 <?php require APP_ROOT . '/templates/site-header.php'; ?>
-<main class="container app-main">
+<main class="container app-main admin-page">
     <h1><?= e($editing !== null ? 'Edit issue' : 'Issues') ?></h1>
 
     <?php if ($flash !== null): ?>
@@ -106,7 +106,7 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
         <p>Issues require a stored PDF. Use the upload workflow to add a PDF and its issue details.</p>
         <p><a class="button-primary" href="upload.php">Upload PDF issues</a></p>
     <?php else: ?>
-    <form method="post" action="<?= e($formAction) ?>" enctype="multipart/form-data" class="form">
+    <form method="post" action="<?= e($formAction) ?>" enctype="multipart/form-data" class="form admin-panel admin-form">
         <input type="hidden" name="_csrf" value="<?= e(Csrf::token()) ?>">
 
         <label>
@@ -157,7 +157,7 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
             <?= e($editing !== null ? 'Save changes' : 'Create issue') ?>
         </button>
         <?php if ($editing !== null): ?>
-            <a href="issues.php">Cancel</a>
+            <a class="btn btn--secondary" href="issues.php">Cancel</a>
         <?php endif; ?>
     </form>
     <?php endif; ?>

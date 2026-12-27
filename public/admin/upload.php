@@ -175,7 +175,7 @@ $maxMb = (int) (getenv('UPLOAD_MAX_MB') ?: 100);
 </head>
 <body data-max-mb="<?= e($maxMb) ?>">
 <?php require APP_ROOT . '/templates/site-header.php'; ?>
-<main class="page app-main">
+<main class="page app-main admin-page">
     <h1>Upload issues</h1>
 
     <div id="upload-alert" class="alert" role="alert" <?= $errors === [] ? 'hidden' : '' ?>>

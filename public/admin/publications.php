@@ -125,7 +125,7 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
 </head>
 <body>
 <?php require APP_ROOT . '/templates/site-header.php'; ?>
-<main class="container app-main">
+<main class="container app-main admin-page">
     <h1>Publications</h1>
 
     <?php if ($flash !== null): ?>
@@ -133,11 +133,12 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
     <?php endif; ?>
 
     <?php if ($action === 'list'): ?>
-        <p><a class="button" href="?action=new">New publication</a></p>
+        <p><a class="button" href="?action=new">Add publication</a></p>
 
         <?php if ($publications === []): ?>
             <p>No publications yet.</p>
         <?php else: ?>
+            <div class="table-wrap">
             <table>
                 <thead>
                 <tr>
@@ -183,6 +184,7 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                 <?php endforeach; ?>
                 </tbody>
             </table>
+            </div>
         <?php endif; ?>
 
     <?php elseif ($action === 'form'): ?>
@@ -193,7 +195,7 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
             <p class="flash flash-error" role="alert"><?= e($errors['form']) ?></p>
         <?php endif; ?>
 
-        <form method="post" action="<?= e($self) ?>" enctype="multipart/form-data" novalidate>
+        <form class="admin-panel admin-form" method="post" action="<?= e($self) ?>" enctype="multipart/form-data" novalidate>
             <?= Csrf::field() ?>
             <input type="hidden" name="op" value="save">
             <input type="hidden" name="id" value="<?= (int) $formId ?>">
@@ -267,9 +269,9 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                 <?php endif; ?>
             </div>
 
-            <p>
-                <button type="submit">Save</button>
-                <a href="<?= e($self) ?>">Cancel</a>
+            <p class="form-actions">
+                <button type="submit" class="btn">Save publication</button>
+                <a class="btn btn--secondary" href="<?= e($self) ?>">Cancel</a>
             </p>
         </form>
     <?php endif; ?>

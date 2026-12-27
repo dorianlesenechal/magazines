@@ -54,7 +54,7 @@ $endpoint  = $basePath . '/api/reading-state.php';
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title><?= htmlspecialchars($title . ' · LS.eu Newsstand', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></title>
     <?php require APP_ROOT . '/templates/theme-head.php'; ?>
 </head>
@@ -71,7 +71,7 @@ $endpoint  = $basePath . '/api/reading-state.php';
       data-page-count="<?= htmlspecialchars((string) $pageCount, ENT_QUOTES, 'UTF-8') ?>">
 
     <header class="viewer__toolbar">
-        <a class="btn btn--icon" href="<?= htmlspecialchars($basePath . '/', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" aria-label="Back to home">
+        <a class="btn btn--icon" href="<?= htmlspecialchars($basePath . '/library', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" aria-label="Back to library">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
         </a>
 
@@ -84,7 +84,9 @@ $endpoint  = $basePath . '/api/reading-state.php';
             <button type="button" class="btn btn--icon" id="btn-prev" aria-label="Previous page">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
             </button>
-            <span class="viewer__counter" id="page-counter" aria-live="polite">–</span>
+            <label class="visually-hidden" for="page-input">Page number</label>
+            <input class="viewer__page-input" id="page-input" type="number" min="1" value="1" inputmode="numeric">
+            <span class="viewer__page-total">of <span id="page-total" aria-live="polite">–</span></span>
             <button type="button" class="btn btn--icon" id="btn-next" aria-label="Next page">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>

@@ -141,15 +141,16 @@ $users = $pdo->query('SELECT id, username, email, role, created_at FROM users OR
 
 Layout::head('Users');
 ?>
+<div class="admin-page">
 <h1>Users</h1>
 
 <?php if ($flash !== null): ?>
     <div class="alert alert-<?= $h($flash['type']) ?>" role="status"><?= $h($flash['text']) ?></div>
 <?php endif; ?>
 
-<section aria-labelledby="create-heading">
+<section class="admin-panel" aria-labelledby="create-heading">
     <h2 id="create-heading">Create user</h2>
-    <form method="post" action="users.php" novalidate autocomplete="off">
+    <form class="admin-form" method="post" action="users.php" novalidate autocomplete="off">
         <input type="hidden" name="_csrf" value="<?= $h(Csrf::token()) ?>">
         <input type="hidden" name="action" value="create">
 
@@ -177,7 +178,7 @@ Layout::head('Users');
     </form>
 </section>
 
-<section aria-labelledby="list-heading">
+<section class="admin-panel" aria-labelledby="list-heading">
     <h2 id="list-heading">All users</h2>
     <div class="table-wrap">
         <table>
@@ -249,5 +250,6 @@ Layout::head('Users');
         </table>
     </div>
 </section>
+</div>
 <?php
 Layout::foot();

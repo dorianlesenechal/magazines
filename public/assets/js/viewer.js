@@ -13,7 +13,8 @@ const root = document.getElementById('viewer');
 const stage = document.getElementById('stage');
 const canvas = document.getElementById('pdf-canvas');
 const ctx = canvas.getContext('2d');
-const counter = document.getElementById('page-counter');
+const pageInput = document.getElementById('page-input');
+const pageTotal = document.getElementById('page-total');
 const errorBox = document.getElementById('viewer-error');
 const btnPrev = document.getElementById('btn-prev');
 const btnNext = document.getElementById('btn-next');
@@ -109,7 +110,9 @@ function updateStatusButton() {
 
 function updateControls() {
     const total = view.numPages;
-    counter.textContent = `${view.page} / ${total}`;
+    pageInput.value = String(view.page);
+    pageInput.max = String(total);
+    pageTotal.textContent = String(total);
     btnPrev.disabled = view.page <= 1;
     btnNext.disabled = view.page >= total;
     btnFit.setAttribute('aria-pressed', String(view.fitWidth));
@@ -205,6 +208,20 @@ function currentEffectiveZoom() {
 
 btnPrev.addEventListener('click', () => goTo(view.page - 1));
 btnNext.addEventListener('click', () => goTo(view.page + 1));
+pageInput.addEventListener('change', () => {
+    const page = Number(pageInput.value);
+    if (Number.isInteger(page)) {
+        goTo(page);
+    } else {
+        pageInput.value = String(view.page);
+    }
+});
+pageInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        pageInput.blur();
+    }
+});
 btnZoomIn.addEventListener('click', () => setZoom(currentEffectiveZoom() * ZOOM_STEP));
 btnZoomOut.addEventListener('click', () => setZoom(currentEffectiveZoom() / ZOOM_STEP));
 

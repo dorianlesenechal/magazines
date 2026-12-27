@@ -22,10 +22,14 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
     || $filters['subscriber'] !== null || $filters['out_of_print'] !== null;
 ?>
 <section class="page-header">
-    <h1 class="page-title">Library</h1>
+    <div>
+        <p class="eyebrow">Your collection</p>
+        <h1 class="page-title">Library</h1>
+    </div>
+    <span class="library-count"><?= count($issues) ?> issues</span>
 </section>
 
-<form class="filters" method="get">
+<form class="filters admin-panel" method="get">
     <div class="field">
         <label class="field__label" for="filter-publication">Publication</label>
         <select class="select" id="filter-publication" name="publication">
@@ -82,23 +86,20 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
         <p>No issues match these filters.</p>
     </div>
 <?php else: ?>
-    <ul class="kiosk-grid" role="list">
+    <ul class="kiosk-grid library-grid" role="list">
         <?php foreach ($issues as $issue): ?>
             <li>
-                <a class="card" href="<?= $e($issue['detail_url']) ?>">
-                    <div class="card__cover">
+                <a class="library-book" href="<?= $e($issue['detail_url']) ?>">
+                    <span class="library-book__cover">
                         <?php if (!empty($issue['cover_url'])): ?>
                             <img src="<?= $e($issue['cover_url']) ?>" alt="" loading="lazy">
                         <?php else: ?>
-                            <svg class="icon icon--fallback" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                            <span class="book-cover-placeholder" aria-hidden="true"><?= $e($issue['publication_name']) ?></span>
                         <?php endif; ?>
-                    </div>
-                    <div class="card__body">
-                        <span class="badge badge--<?= $e($issue['status']) ?>"><?= $e($issue['status_label']) ?></span>
-                        <p class="card__publication"><?= $e($issue['publication_name']) ?></p>
-                        <p class="card__title"><?= $e($issue['title'] ?: $issue['issue_number']) ?></p>
-                        <p class="card__meta"><?= $e($formatDate((string) $issue['issue_date'])) ?></p>
-                    </div>
+                    </span>
+                    <span class="library-book__title"><?= $e($issue['title'] ?: $issue['issue_number']) ?></span>
+                    <span class="library-book__meta"><?= $e($issue['publication_name']) ?> · <?= $e($formatDate((string) $issue['issue_date'])) ?></span>
+                    <span class="badge badge--<?= $e($issue['status']) ?>"><?= $e($issue['status_label']) ?></span>
                 </a>
             </li>
         <?php endforeach; ?>
