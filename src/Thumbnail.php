@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-namespace App;
-
 /**
  * Generates a JPEG thumbnail of the first page of a PDF via Ghostscript.
  * Every failure returns null; nothing is thrown to the caller.

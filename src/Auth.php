@@ -46,9 +46,6 @@ final class Auth
             return;
         }
 
-        session_start();
-    }
-
         $secure = ($_SERVER['HTTPS'] ?? '') === 'on' || (int)($_SERVER['SERVER_PORT'] ?? 0) === 443;
 
         session_set_cookie_params([
@@ -60,6 +57,29 @@ final class Auth
         ]);
         ini_set('session.use_strict_mode', '1');
         session_start();
+    }
+
+    /** Returns true when a valid authenticated session exists. */
+    public static function check(): bool
+    {
+        return self::user() !== null;
+    }
+
+    /** Requires a logged-in user and redirects guests to the login page. */
+    public static function requireLogin(): array
+    {
+        $user = self::user();
+        if ($user === null) {
+            header('Location: login.php');
+            exit;
+        }
+        return $user;
+    }
+
+    /** Requires an administrator. */
+    public static function requireAdmin(): void
+    {
+        self::requireRole(self::ROLE_ADMIN);
     }
 
     /** Returns the logged-in user (id, username, email, role) or null. Role is read from the DB on every call. */

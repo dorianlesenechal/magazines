@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-namespace App;
-
 use PHPMailer\PHPMailer\Exception as MailException;
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\SMTP;
@@ -49,15 +47,15 @@ final class Mailer
      *
      * @throws RuntimeException With the SMTP error text when delivery fails.
      */
-    public function sendTest(): void
+    public static function sendTest(?string $recipient = null): void
     {
-        $adminEmail = Settings::get('site_admin_email');
+        $adminEmail = $recipient ?? Settings::get('site_admin_email');
 
         if ($adminEmail === null || $adminEmail === '') {
             throw new RuntimeException('site_admin_email is not configured.');
         }
 
-        $this->send(
+        (new self())->send(
             $adminEmail,
             'SMTP test message',
             '<p>This is a test message from your PDF reader. SMTP settings are working.</p>',

@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-namespace App;
-
 /**
  * Session-based CSRF token handling.
  */
@@ -57,6 +55,18 @@ final class Csrf
         }
 
         return hash_equals($expected, $given);
+    }
+
+    /** Compatibility alias used by the legacy entry points. */
+    public static function validate(?string $submitted = null): bool
+    {
+        return self::verify($submitted);
+    }
+
+    /** Compatibility alias used by the legacy entry points. */
+    public static function check(?string $submitted = null): bool
+    {
+        return self::verify($submitted);
     }
 
     private static function ensureSession(): void

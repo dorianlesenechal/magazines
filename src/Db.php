@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-namespace App;
-
 use PDO;
 
 /**
@@ -31,7 +29,7 @@ final class Db
             $port = (string) Env::get('DB_PORT', '3306');
             $name = (string) Env::get('DB_NAME', '');
             $user = (string) Env::get('DB_USER', '');
-            $pass = (string) Env::get('DB_PASS', '');
+            $pass = (string) Env::get('DB_PASSWORD', '');
 
             $dsn = sprintf(
                 'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',

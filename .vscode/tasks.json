@@ -1,0 +1,14 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Download PDF.js assets",
+      "type": "shell",
+      "command": "mkdir -p public/assets/js/pdfjs && curl -fL --retry 3 -o public/assets/js/pdfjs/pdf.min.mjs https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.5.438/pdf.min.mjs && curl -fL --retry 3 -o public/assets/js/pdfjs/pdf.worker.min.mjs https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.5.438/pdf.worker.min.mjs",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

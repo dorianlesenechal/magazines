@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-namespace App;
-
 /**
  * Loads environment variables from the .env file located outside public/.
  */
@@ -68,13 +66,13 @@ final class Env
     {
         self::load();
 
-        if (array_key_exists($key, self::$vars)) {
-            return self::$vars[$key];
-        }
-
         $value = getenv($key);
         if ($value !== false) {
             return $value;
+        }
+
+        if (array_key_exists($key, self::$vars)) {
+            return self::$vars[$key];
         }
 
         return $default;

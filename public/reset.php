@@ -1,10 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require __DIR__ . '/../bootstrap.php';
-
-use App\Csrf;
-use App\PasswordReset;
+require_once __DIR__ . '/../src/bootstrap.php';
 
 // Keep the token out of Referer headers sent to any external resource.
 header('Referrer-Policy: no-referrer');

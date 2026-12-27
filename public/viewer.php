@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../src/bootstrap.php';
 
-$user = require_login();
+$user = Auth::requireLogin();
+$pdo = Db::pdo();
 
 // Validate issue id from query string.
 $issueId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
@@ -43,7 +44,7 @@ if ($pageCount > 0) {
     $lastPage = min($lastPage, $pageCount);
 }
 
-$csrfToken = csrf_token();
+$csrfToken = Csrf::token();
 $title     = $issue['publication_name'] . ' — ' . $issue['issue_number'];
 $pdfUrl    = '/pdf.php?id=' . $issueId;
 $endpoint  = '/api/reading-state.php';

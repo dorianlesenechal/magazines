@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-namespace App;
-
 /**
  * Key/value application settings stored in the `settings` table.
  */
