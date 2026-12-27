@@ -139,6 +139,12 @@ Layout::head('Settings');
     </form>
 </section>
 
+<section class="settings-section" aria-labelledby="users-heading">
+    <h2 id="users-heading">Users</h2>
+    <p class="settings-help">Create accounts, change roles, reset passwords, or remove access.</p>
+    <a class="btn btn--secondary" href="users.php">Open user management</a>
+</section>
+
 <?php if ($flash !== null): ?>
     <div class="alert alert-<?= $h($flash['type']) ?>" role="status"><?= $h($flash['text']) ?></div>
 <?php endif; ?>

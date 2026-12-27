@@ -77,23 +77,17 @@ $navItems[] = [
     'path' => '/settings.php',
     'matches' => ['/settings.php'],
     'mobile' => true,
-    'icon' => '<path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="m19.4 15 .1.1a1.8 1.8 0 1 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 1 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 1 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 1 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 1 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 1 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 1 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 1 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3z"/>',
+    'icon' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
 ];
 
 if (is_array($navUser) && ($navUser['role'] ?? '') === 'admin') {
+    // User management is linked from a box on the Settings page, not the menu.
     $navItems[] = [
         'label' => 'Settings',
         'path' => '/admin/settings.php',
-        'matches' => ['/admin/settings.php', '/admin/mail.php'],
+        'matches' => ['/admin/settings.php', '/admin/mail.php', '/admin/users.php'],
         'mobile' => true,
         'icon' => '<path d="M4 21v-7m0-4V3"/><path d="M12 21v-9m0-4V3"/><path d="M20 21v-5m0-4V3"/><path d="M2 14h4m4-4h4m4 6h4"/>',
-    ];
-    $navItems[] = [
-        'label' => 'User',
-        'path' => '/admin/users.php',
-        'matches' => ['/admin/users.php'],
-        'mobile' => true,
-        'icon' => '<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     ];
 }
 
@@ -139,6 +133,14 @@ $mobileNavItems = array_values(array_filter(
                 <?php endif; ?>
             </div>
         <?php endforeach; ?>
+
+        <form class="app-nav-logout" method="post" action="<?= htmlspecialchars($navUrl('/logout.php'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+            <?= Csrf::field() ?>
+            <button type="submit" class="app-nav-link app-nav-logout__button">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+                <span>Log out</span>
+            </button>
+        </form>
     </nav>
 
     <nav class="app-tabbar" aria-label="Main navigation">

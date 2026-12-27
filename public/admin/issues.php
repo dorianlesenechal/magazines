@@ -100,11 +100,27 @@ $issueDateLabel = static function (array $issue): string {
         : (string) $issue['issue_date'];
 };
 
+$selectedPublication = null;
 $selectedPeriodicity = 'irregular';
 foreach ($publications as $publication) {
     if ((string) $publication['id'] === (string) $values['publication_id']) {
+        $selectedPublication = $publication;
         $selectedPeriodicity = (string) $publication['periodicity'];
         break;
+    }
+}
+
+// Placeholder previewing the default title used when the field is left blank.
+$titlePlaceholder = 'Leave blank for the default (publication name and issue date)';
+if ($selectedPublication !== null && (string) $values['issue_date'] !== '') {
+    try {
+        $titlePlaceholder = Issues::defaultTitle(
+            (string) $selectedPublication['name'],
+            (string) $values['issue_date'],
+            $selectedPeriodicity
+        );
+    } catch (Exception) {
+        // Unparseable date: keep the generic placeholder.
     }
 }
 $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'issues.php';
@@ -168,9 +184,11 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
 
         <label>
             Title
-            <input type="text" name="title" maxlength="255" required
-                   value="<?= e($values['title']) ?>">
+            <input type="text" name="title" maxlength="255"
+                   value="<?= e($values['title']) ?>"
+                   placeholder="<?= e($titlePlaceholder) ?>">
         </label>
+        <p class="hint">Special issues can have their own title. Leave blank to use the default.</p>
 
         <label class="checkbox">
             <input type="checkbox" name="is_special" value="1" <?= $values['is_special'] ? 'checked' : '' ?>>

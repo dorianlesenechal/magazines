@@ -36,10 +36,13 @@ $e = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QU
             <div class="publication-summary__details">
                 <span><?= $e(ucfirst((string) $publication['periodicity'])) ?></span>
                 <?php if ((int) $publication['is_subscriber'] === 1): ?>
-                    <span>Subscriber</span>
+                    <span class="pub-tag pub-tag--subscriber">
+                        <svg class="pub-tag__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                        Subscriber
+                    </span>
                 <?php endif; ?>
                 <?php if ((int) $publication['is_out_of_print'] === 1): ?>
-                    <span>Out of print</span>
+                    <span class="pub-tag pub-tag--out-of-print">Out of print</span>
                 <?php endif; ?>
                 <?php if (!empty($publication['website'])): ?>
                     <a href="<?= $e($publication['website']) ?>" target="_blank" rel="noopener noreferrer">Publication website</a>

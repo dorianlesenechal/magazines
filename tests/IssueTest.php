@@ -34,4 +34,14 @@ final class IssueTest extends TestCase
         $this->expectException(IssueException::class);
         Issues::normaliseDate('2026-03-17', 'monthly');
     }
+
+    public function testDefaultTitleCombinesPublicationNameAndMonthForMonthlyIssues(): void
+    {
+        self::assertSame('Monthly Review - 12/2026', Issues::defaultTitle('Monthly Review', '2026-12-01', 'monthly'));
+    }
+
+    public function testDefaultTitleUsesTheFullDateForIrregularIssues(): void
+    {
+        self::assertSame('Weekly Mag - 17 Mar 2026', Issues::defaultTitle('Weekly Mag', '2026-03-17', 'weekly'));
+    }
 }

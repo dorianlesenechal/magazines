@@ -73,13 +73,10 @@
   --color-label-secondary: rgba(60, 60, 67, 0.6);
   --color-label-tertiary: rgba(60, 60, 67, 0.3);
   --color-separator: rgba(60, 60, 67, 0.29);
-  --color-tint: #007aff;
-  --color-tint-contrast: #ffffff;
-  --color-tint-soft: rgba(0, 122, 255, 0.12);
   --color-success: #34c759;
   --color-destructive: #ff3b30;
   --color-warning: #ff9500;
-  --color-focus: #007aff;
+  --color-focus: #000000;
   --brand-text-color: #000000;
   /* Filled buttons: black background, white text in the day theme */
   --color-button-bg: #000000;
@@ -101,13 +98,10 @@
     --color-label-secondary: rgba(235, 235, 245, 0.6);
     --color-label-tertiary: rgba(235, 235, 245, 0.3);
     --color-separator: rgba(84, 84, 88, 0.65);
-    --color-tint: #0a84ff;
-    --color-tint-contrast: #ffffff;
-    --color-tint-soft: rgba(10, 132, 255, 0.18);
     --color-success: #30d158;
     --color-destructive: #ff453a;
     --color-warning: #ff9f0a;
-    --color-focus: #0a84ff;
+    --color-focus: #ffffff;
     --brand-text-color: #ffffff;
     /* Filled buttons invert: white background, black text at night */
     --color-button-bg: #ffffff;
@@ -129,13 +123,10 @@
   --color-label-secondary: rgba(235, 235, 245, 0.6);
   --color-label-tertiary: rgba(235, 235, 245, 0.3);
   --color-separator: rgba(84, 84, 88, 0.65);
-  --color-tint: #0a84ff;
-  --color-tint-contrast: #ffffff;
-  --color-tint-soft: rgba(10, 132, 255, 0.18);
   --color-success: #30d158;
   --color-destructive: #ff453a;
   --color-warning: #ff9f0a;
-  --color-focus: #0a84ff;
+  --color-focus: #ffffff;
   --brand-text-color: #ffffff;
   /* Filled buttons invert: white background, black text at night */
   --color-button-bg: #ffffff;
@@ -190,7 +181,7 @@ h3 {
 }
 
 a {
-  color: var(--color-tint);
+  color: var(--color-label);
   text-decoration: none;
 }
 
@@ -320,8 +311,23 @@ button {
 }
 
 .app-nav-group--active > .app-nav-link {
-  background: var(--color-tint-soft);
-  color: var(--color-tint);
+  background: var(--color-fill);
+  color: var(--color-label);
+}
+
+/* Logout form pinned to the bottom of the sidebar (desktop only, like the nav) */
+.app-nav-logout {
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-separator);
+}
+
+.app-nav-logout__button {
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
 }
 
 .app-nav-submenu {
@@ -348,14 +354,14 @@ button {
 
 .app-nav-sublink:hover,
 .app-nav-sublink[aria-current="page"] {
-  background: var(--color-tint-soft);
-  color: var(--color-tint);
+  background: var(--color-fill);
+  color: var(--color-label);
 }
 
 .app-nav-link:hover,
 .app-nav-link[aria-current="page"] {
-  background: var(--color-tint-soft);
-  color: var(--color-tint);
+  background: var(--color-fill);
+  color: var(--color-label);
 }
 
 .app-nav-link[aria-current="page"] {
@@ -389,8 +395,8 @@ button {
 }
 
 .app-tab-library > summary.app-nav-link--active {
-  background: var(--color-tint-soft);
-  color: var(--color-tint);
+  background: var(--color-fill);
+  color: var(--color-label);
 }
 
 .app-tab-library__menu {
@@ -446,7 +452,7 @@ button {
 .empty-state .icon {
   width: 2.5rem;
   height: 2.5rem;
-  color: var(--color-tint);
+  color: var(--color-label-secondary);
   stroke-width: 1.6;
 }
 
@@ -530,8 +536,8 @@ button {
 }
 
 .badge--in_progress {
-  background: var(--color-tint-soft);
-  color: var(--color-tint);
+  background: var(--color-fill);
+  color: var(--color-label);
 }
 
 .badge--active {
@@ -805,14 +811,16 @@ button {
   text-transform: uppercase;
 }
 
-/* Apple News style "new issue" hero: the newest cover, tinted with the
-   average colour sampled from the cover itself (the home page sets
-   --hero-bg / --hero-ink inline; the fallbacks keep the plain surface look
-   when no colour could be sampled). */
+/* Apple News style "new issue" row: up to four compact cover cards, each
+   tinted with the average colour sampled from its own cover (the home page
+   sets --hero-bg / --hero-ink inline; the fallbacks keep the plain surface
+   look when no colour could be sampled). The 16rem track floor keeps four
+   cards on one row on a 14-inch laptop screen, with room below for the
+   story-row sections. */
 .new-issue {
   display: grid;
   gap: var(--space-3);
-  margin: 0 0 var(--space-10);
+  margin: 0 0 var(--space-6);
 }
 
 .new-issue__label {
@@ -822,10 +830,20 @@ button {
   font-weight: var(--weight-semibold);
 }
 
+.new-issue__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .new-issue__card {
   display: grid;
-  gap: var(--space-4);
-  padding: var(--space-3);
+  height: 100%;
+  gap: var(--space-2);
+  padding: var(--space-2);
   border-radius: var(--radius-lg);
   background: var(--hero-bg, var(--color-surface-raised));
   box-shadow: var(--shadow-card);
@@ -851,7 +869,7 @@ button {
 .new-issue__meta {
   display: grid;
   gap: var(--space-1);
-  padding: 0 var(--space-2) var(--space-2);
+  padding: 0 var(--space-1) var(--space-1);
 }
 
 .new-issue__publication {
@@ -1091,7 +1109,7 @@ button {
 }
 
 .library-book__publication:hover {
-  color: var(--color-tint);
+  color: var(--color-label);
 }
 
 .publication-detail {
@@ -1158,11 +1176,50 @@ button {
   font-size: var(--text-footnote);
 }
 
-.publication-summary__details > span,
+.publication-summary__details > span:not(.pub-tag),
 .publication-summary__details > a {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-full);
   background: var(--color-fill);
+}
+
+/* Publication flag tags: Subscriber reads as certified (check mark),
+   out of print is a warning. Text and border carry the colour. */
+.pub-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: fit-content;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid;
+  border-radius: var(--radius-full);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+}
+
+.pub-tag--subscriber {
+  border-color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 12%, var(--color-surface));
+  color: var(--color-success);
+}
+
+.pub-tag--out-of-print {
+  border-color: var(--color-destructive);
+  background: color-mix(in srgb, var(--color-destructive) 10%, var(--color-surface));
+  color: var(--color-destructive);
+}
+
+.pub-tag__check {
+  width: 0.85rem;
+  height: 0.85rem;
+  flex: none;
+}
+
+.pub-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .publication-issues {
@@ -1211,7 +1268,7 @@ button {
   margin: var(--space-4) 0;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  background: var(--color-tint-soft);
+  background: var(--color-fill);
   color: var(--color-label);
 }
 
@@ -1277,7 +1334,7 @@ button {
 .btn--ghost {
   border-color: var(--color-separator);
   background: var(--color-surface);
-  color: var(--color-tint);
+  color: var(--color-label);
 }
 
 .btn--secondary:hover,
@@ -1304,7 +1361,7 @@ button {
   border: 1px solid var(--color-separator);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
-  color: var(--color-tint);
+  color: var(--color-label);
   font-size: var(--text-footnote);
   font-weight: var(--weight-semibold);
 }
@@ -1488,7 +1545,9 @@ button {
 
 .publication-card__periodicity,
 .publication-card__flags {
-  color: var(--color-label-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   font-size: var(--text-footnote);
 }
 
@@ -1651,7 +1710,7 @@ button {
   place-items: center;
   gap: var(--space-3);
   padding: var(--space-6);
-  color: var(--color-tint);
+  color: var(--color-label);
   text-align: center;
 }
 
@@ -1921,7 +1980,7 @@ button {
 
 .viewer-thumbnail:hover,
 .viewer-thumbnail.is-current {
-  border-color: var(--color-tint);
+  border-color: rgba(255, 255, 255, 0.9);
   color: #fff;
 }
 

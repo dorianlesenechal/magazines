@@ -183,10 +183,9 @@ final class GitHubUpdater
             throw new RuntimeException('Could not create a temporary release archive.');
         }
 
-        $optionsSet = curl_setopt_array($handle, [
+        $options = [
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS => 4,
-            ...self::httpsProtocolOptions(),
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_TIMEOUT => 60,
             CURLOPT_SSL_VERIFYPEER => true,
@@ -209,7 +208,12 @@ final class GitHubUpdater
                 $written += $length;
                 return $length;
             },
-        ]);
+        ];
+        // Merged with the + operator, never with ... spread: + keeps the
+        // option constants' integer keys as-is on every PHP version, so the
+        // protocol options can never land under wrong option ids.
+        $options += self::httpsProtocolOptions();
+        $optionsSet = curl_setopt_array($handle, $options);
         if (!$optionsSet) {
             curl_close($handle);
             if (is_resource($file)) {
@@ -247,12 +251,16 @@ final class GitHubUpdater
     }
 
     /**
-     * Restricts requests and redirects to HTTPS. curl >= 7.85 exposes the
-     * string-based protocol options; older libcurl builds (for example
-     * Ubuntu 22.04's 7.81) lack them even on PHP >= 8.3, so fall back to the
-     * integer masks, which have restricted protocols since curl 7.19.4 and
-     * still work on every libcurl build. PHP never deprecates the integer
-     * constants, so this cannot trigger a deprecation error.
+     * Builds the protocol-restriction options for a request.
+     *
+     * curl >= 7.85 / PHP >= 8.3 expose the string-based options, which name
+     * https directly. Older builds fall back to the integer masks (available
+     * since curl 7.19.4). Every constant is checked with defined() first:
+     * reading an undefined constant is a fatal Error in PHP 8+, which would
+     * escape the RuntimeException handling and surface as a 500. On a build
+     * missing any of these the mask is skipped; requests stay pinned to
+     * https:// URLs, the post-redirect host allow-list and full SSL
+     * verification still apply.
      *
      * @return array<int, int|string>
      */
@@ -263,6 +271,12 @@ final class GitHubUpdater
                 constant('CURLOPT_PROTOCOLS_STR') => 'https',
                 constant('CURLOPT_REDIR_PROTOCOLS_STR') => 'https',
             ];
+        }
+
+        if (!defined('CURLOPT_PROTOCOLS')
+            || !defined('CURLOPT_REDIR_PROTOCOLS')
+            || !defined('CURLPROTO_HTTPS')) {
+            return [];
         }
 
         return [

@@ -185,9 +185,17 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                             <td><?= e(ucfirst((string) $pub['periodicity'])) ?></td>
                             <td>
                                 <?php if ((int) $pub['is_subscriber'] === 1 || (int) $pub['is_out_of_print'] === 1): ?>
-                                    <?php if ((int) $pub['is_subscriber'] === 1): ?>Subscriber<?php endif; ?>
-                                    <?php if ((int) $pub['is_subscriber'] === 1 && (int) $pub['is_out_of_print'] === 1): ?> · <?php endif; ?>
-                                    <?php if ((int) $pub['is_out_of_print'] === 1): ?>Out of print<?php endif; ?>
+                                    <div class="pub-tag-row">
+                                        <?php if ((int) $pub['is_subscriber'] === 1): ?>
+                                            <span class="pub-tag pub-tag--subscriber">
+                                                <svg class="pub-tag__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                                                Subscriber
+                                            </span>
+                                        <?php endif; ?>
+                                        <?php if ((int) $pub['is_out_of_print'] === 1): ?>
+                                            <span class="pub-tag pub-tag--out-of-print">Out of print</span>
+                                        <?php endif; ?>
+                                    </div>
                                 <?php else: ?>
                                     –
                                 <?php endif; ?>
@@ -222,9 +230,15 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                         <p class="publication-card__periodicity"><?= e(ucfirst((string) $pub['periodicity'])) ?></p>
                         <?php if ((int) $pub['is_subscriber'] === 1 || (int) $pub['is_out_of_print'] === 1): ?>
                             <p class="publication-card__flags">
-                                <?php if ((int) $pub['is_subscriber'] === 1): ?>Subscriber<?php endif; ?>
-                                <?php if ((int) $pub['is_subscriber'] === 1 && (int) $pub['is_out_of_print'] === 1): ?> · <?php endif; ?>
-                                <?php if ((int) $pub['is_out_of_print'] === 1): ?>Out of print<?php endif; ?>
+                                <?php if ((int) $pub['is_subscriber'] === 1): ?>
+                                    <span class="pub-tag pub-tag--subscriber">
+                                        <svg class="pub-tag__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                                        Subscriber
+                                    </span>
+                                <?php endif; ?>
+                                <?php if ((int) $pub['is_out_of_print'] === 1): ?>
+                                    <span class="pub-tag pub-tag--out-of-print">Out of print</span>
+                                <?php endif; ?>
                             </p>
                         <?php endif; ?>
                         <?php if (!empty($pub['website'])): ?>

@@ -2,10 +2,11 @@
 declare(strict_types=1);
 
 /**
- * Home: an Apple News style "new issue" hero followed by story-row lists.
+ * Home: an Apple News style "new issue" card row followed by story-row lists.
  * Expects: $issues (list of decorated issue rows, newest first). Optional:
- * $continueIssues, $heroBackground ("r, g, b" average colour sampled from
- * the hero cover) and $heroInk ("light"|"dark") for the tinted hero card.
+ * $continueIssues and $heroTints (list index-aligned with the first issues;
+ * each entry is null or ["background" => "r, g, b", "ink" => "light"|"dark"]
+ * sampled from that card's cover for the tinted card).
  * Body only. The app layout wraps this output.
  */
 
@@ -16,26 +17,33 @@ $continueReading = $continueIssues ?? array_values(array_filter(
     $issues,
     static fn(array $issue): bool => $issue['status'] === 'in_progress'
 ));
-$hero = $issues[0] ?? null;
-$heroRest = array_slice($issues, 1, 8);
-$heroBackground = $heroBackground ?? null;
-$heroInk = $heroInk ?? null;
+// Up to four compact cards fill the "new issue" row; the rest become story rows.
+$newIssues = array_slice($issues, 0, 4);
+$recentIssues = array_slice($issues, 4, 8);
+$heroTints = $heroTints ?? [];
 
-// The hero reads as a "new issue" while the cover is fresh; otherwise "latest issue".
-$heroLabel = 'Latest issue';
-if ($hero !== null) {
-    $heroTimestamp = strtotime((string) $hero['issue_date']);
-    if ($heroTimestamp !== false && $heroTimestamp >= strtotime('-45 days')) {
-        $heroLabel = 'New issue';
+// The row reads as a "new issue" while the newest cover is fresh; otherwise "latest issue".
+$newIssueLabel = 'Latest issue';
+if ($newIssues !== []) {
+    $newestTimestamp = strtotime((string) $newIssues[0]['issue_date']);
+    if ($newestTimestamp !== false && $newestTimestamp >= strtotime('-45 days')) {
+        $newIssueLabel = 'New issue';
     }
 }
 
-// Tint the hero card with the cover's average colour; the ink flips for contrast.
-$heroStyle = '';
-if (is_string($heroBackground) && $heroBackground !== '') {
-    $heroStyle = '--hero-bg: rgb(' . $heroBackground . ');'
-        . ' --hero-ink: ' . ($heroInk === 'dark' ? '#1d1d1f' : '#ffffff') . ';';
-}
+// Tint each card with its own cover's average colour; the ink flips for contrast.
+$cardTint = static function (mixed $tint): string {
+    if (!is_array($tint)) {
+        return '';
+    }
+    $background = $tint['background'] ?? null;
+    if (!is_string($background) || $background === '') {
+        return '';
+    }
+    $ink = ($tint['ink'] ?? '') === 'dark' ? '#1d1d1f' : '#ffffff';
+    return '--hero-bg: rgb(' . $background . ');'
+        . ' --hero-ink: ' . $ink . ';';
+};
 
 $baseUrl = defined('APP_BASE_URL')
     ? (string) APP_BASE_URL
@@ -76,15 +84,22 @@ $issueRow = static function (array $issue) use ($e, $cover): string {
         </div>
     <?php else: ?>
         <section class="new-issue" aria-labelledby="new-issue-heading">
-            <h2 class="new-issue__label" id="new-issue-heading"><?= $e($heroLabel) ?></h2>
-            <a class="new-issue__card" href="<?= $e($hero['detail_url']) ?>"<?php if ($heroStyle !== ''): ?> style="<?= $e($heroStyle) ?>"<?php endif; ?>>
-                <span class="new-issue__cover"><?= $cover($hero) ?></span>
-                <span class="new-issue__meta">
-                    <span class="new-issue__publication"><?= $e($hero['publication_name']) ?></span>
-                    <span class="new-issue__date"><?= $e($hero['date_label']) ?></span>
-                    <span class="new-issue__title"><?= $e($hero['title'] ?: $hero['issue_number']) ?></span>
-                </span>
-            </a>
+            <h2 class="new-issue__label" id="new-issue-heading"><?= $e($newIssueLabel) ?></h2>
+            <ul class="new-issue__grid" role="list">
+                <?php foreach ($newIssues as $index => $issue): ?>
+                    <?php $tintStyle = $cardTint($heroTints[$index] ?? null); ?>
+                    <li>
+                        <a class="new-issue__card" href="<?= $e($issue['detail_url']) ?>"<?php if ($tintStyle !== ''): ?> style="<?= $e($tintStyle) ?>"<?php endif; ?>>
+                            <span class="new-issue__cover"><?= $cover($issue) ?></span>
+                            <span class="new-issue__meta">
+                                <span class="new-issue__publication"><?= $e($issue['publication_name']) ?></span>
+                                <span class="new-issue__date"><?= $e($issue['date_label']) ?></span>
+                                <span class="new-issue__title"><?= $e($issue['title'] ?: $issue['issue_number']) ?></span>
+                            </span>
+                        </a>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
         </section>
 
         <?php if ($continueReading !== []): ?>
@@ -98,11 +113,11 @@ $issueRow = static function (array $issue) use ($e, $cover): string {
             </section>
         <?php endif; ?>
 
-        <?php if ($heroRest !== []): ?>
+        <?php if ($recentIssues !== []): ?>
             <section class="home-section" aria-labelledby="recent-heading">
                 <h2 class="rows-heading" id="recent-heading">Recent issues</h2>
                 <ul class="issue-rows" role="list">
-                    <?php foreach ($heroRest as $issue): ?>
+                    <?php foreach ($recentIssues as $issue): ?>
                         <li><?= $issueRow($issue) ?></li>
                     <?php endforeach; ?>
                 </ul>

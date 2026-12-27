@@ -52,6 +52,7 @@ final class Issues
 
     /**
      * @param array{publication_id:int|string, issue_number:string, issue_date:string, is_special:bool, title:string} $data
+     *        An empty title falls back to the default from defaultTitle().
      * @param string $pdfPath Random stored PDF name from the upload flow
      * @param array{blob:string, mime:string}|null $cover
      */
@@ -87,6 +88,7 @@ final class Issues
 
     /**
      * @param array{publication_id:int|string, issue_number:string, issue_date:string, is_special:bool, title:string} $data
+     *        An empty title falls back to the default from defaultTitle().
      * @param array{blob:string, mime:string}|null $cover  null keeps the existing cover
      */
     public static function update(int $id, array $data, ?array $cover): void
@@ -167,6 +169,19 @@ final class Issues
         return $date;
     }
 
+    /**
+     * Default title for issues without a custom one: "Publication - MM/YYYY"
+     * for monthly issues, "Publication - 17 Mar 2026" otherwise — the same
+     * date labels the reader shows everywhere.
+     */
+    public static function defaultTitle(string $publicationName, string $issueDate, string $periodicity): string
+    {
+        $date = new DateTimeImmutable($issueDate);
+        $label = $periodicity === 'monthly' ? $date->format('m/Y') : $date->format('j M Y');
+
+        return $publicationName . ' - ' . $label;
+    }
+
     private static function storageDir(): string
     {
         return dirname(__DIR__) . '/storage/pdfs';
@@ -188,17 +203,22 @@ final class Issues
             throw new IssueException('Issue number is required (max 64 characters).');
         }
 
-        $periodicityStmt = Db::pdo()->prepare('SELECT periodicity FROM publications WHERE id = :id');
-        $periodicityStmt->execute(['id' => $publicationId]);
-        $periodicity = $periodicityStmt->fetchColumn();
-        if (!is_string($periodicity)) {
+        $publicationStmt = Db::pdo()->prepare('SELECT name, periodicity FROM publications WHERE id = :id');
+        $publicationStmt->execute(['id' => $publicationId]);
+        $publication = $publicationStmt->fetch();
+        if ($publication === false) {
             throw new IssueException('The selected publication does not exist.');
         }
+        $periodicity = (string) $publication['periodicity'];
         $issueDate = self::normaliseDate(trim((string) ($data['issue_date'] ?? '')), $periodicity);
 
+        // Title is optional: blank falls back to the "Publication - MM/YYYY" default.
         $title = trim((string) ($data['title'] ?? ''));
-        if ($title === '' || mb_strlen($title) > 255) {
-            throw new IssueException('Title is required (max 255 characters).');
+        if ($title !== '' && mb_strlen($title) > 255) {
+            throw new IssueException('Title is too long (max 255 characters).');
+        }
+        if ($title === '') {
+            $title = self::defaultTitle((string) $publication['name'], $issueDate, $periodicity);
         }
 
         return [

@@ -26,43 +26,54 @@ final class ViewTest extends TestCase
             'date_label' => '12/2026',
             'detail_url' => '/viewer.php?id=42',
         ];
-        $newestIssue = [
-            'status' => 'unread',
-            'cover_url' => null,
-            'publication_name' => 'Monthly Review',
-            'title' => 'Cities issue',
-            'issue_number' => '43',
-            // Fresh cover keeps the "New issue" hero label deterministic.
-            'issue_date' => date('Y-m-d', time() - 86400),
-            'date_label' => '15 Dec 2026',
-            'detail_url' => '/viewer.php?id=43',
-        ];
-        $olderIssue = [
-            'status' => 'unread',
-            'cover_url' => null,
-            'publication_name' => 'Monthly Review',
-            'title' => 'Archive issue',
-            'issue_number' => '44',
-            'issue_date' => '2026-11-01',
-            'date_label' => '11/2026',
-            'detail_url' => '/viewer.php?id=44',
+        $makeIssue = static function (int $id, string $title, string $date, string $dateLabel): array {
+            return [
+                'status' => 'unread',
+                'cover_url' => null,
+                'publication_name' => 'Monthly Review',
+                'title' => $title,
+                'issue_number' => (string) $id,
+                'issue_date' => $date,
+                'date_label' => $dateLabel,
+                'detail_url' => '/viewer.php?id=' . $id,
+            ];
+        };
+        // Fresh covers keep the "New issue" label deterministic; four fill the
+        // card row and the fifth drops to the "Recent issues" story rows.
+        $fresh = date('Y-m-d', time() - 86400);
+        $issues = [
+            $makeIssue(43, 'Cities issue', $fresh, '15 Dec 2026'),
+            $makeIssue(44, 'Science issue', $fresh, '14 Dec 2026'),
+            $makeIssue(45, 'Art issue', $fresh, '13 Dec 2026'),
+            $makeIssue(46, 'Photography issue', $fresh, '12 Dec 2026'),
+            $makeIssue(47, 'Archive issue', '2026-11-01', '11/2026'),
         ];
 
         $output = View::render('home', [
-            'issues' => [$newestIssue, $olderIssue],
+            'issues' => $issues,
             'continueIssues' => [$continueIssue],
+            'heroTints' => [['background' => '12, 34, 56', 'ink' => 'light'], null, null, null],
         ], false);
 
-        // The hero card features the newest issue.
+        // The label follows the newest issue's freshness.
         self::assertStringContainsString('New issue', $output);
-        self::assertStringContainsString('href="/viewer.php?id=43"', $output);
+        // The four newest issues render as compact cards in the new-issue row.
+        self::assertStringContainsString('new-issue__grid', $output);
+        self::assertSame(4, substr_count($output, 'class="new-issue__card"'));
+        foreach ([43, 44, 45, 46] as $id) {
+            self::assertStringContainsString('href="/viewer.php?id=' . $id . '"', $output);
+        }
+        // Only the first card borrows its sampled cover tint.
+        self::assertStringContainsString('--hero-bg: rgb(12, 34, 56)', $output);
+        self::assertStringContainsString('--hero-ink: #ffffff', $output);
+        self::assertSame(1, substr_count($output, 'style="--hero-bg'));
         // Continue reading keeps the in-progress issue.
         self::assertStringContainsString('Continue reading', $output);
         self::assertStringContainsString('href="/viewer.php?id=42"', $output);
         self::assertStringContainsString('12/2026', $output);
-        // Remaining issues are listed as story rows.
+        // Issues beyond the row are listed as story rows.
         self::assertStringContainsString('Recent issues', $output);
-        self::assertStringContainsString('href="/viewer.php?id=44"', $output);
+        self::assertStringContainsString('href="/viewer.php?id=47"', $output);
         self::assertStringNotContainsString('Top picks', $output);
         self::assertStringNotContainsString('Want to read', $output);
     }

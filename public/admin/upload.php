@@ -24,7 +24,7 @@ function saveReviewed(array $rows): array
     $errors = [];
     $rowValues = [];
 
-    $pubStmt = $pdo->prepare('SELECT id, periodicity FROM publications WHERE id = ? LIMIT 1');
+    $pubStmt = $pdo->prepare('SELECT id, name, periodicity FROM publications WHERE id = ? LIMIT 1');
     $insStmt = $pdo->prepare(
         'INSERT INTO issues
             (publication_id, issue_number, issue_date, is_special, title, pdf_path, page_count, cover, cover_mime)
@@ -57,8 +57,8 @@ function saveReviewed(array $rows): array
             $rowError = 'Choose a publication.';
         } elseif ($issueNumber === '' || mb_strlen($issueNumber) > 50) {
             $rowError = 'Issue number is required (max 50 characters).';
-        } elseif ($title === '' || mb_strlen($title) > 200) {
-            $rowError = 'Title is required (max 200 characters).';
+        } elseif ($title !== '' && mb_strlen($title) > 200) {
+            $rowError = 'Title is too long (max 200 characters).';
         } elseif (!is_int($pageCount) || $pageCount < 0) {
             $rowError = 'Page count must be a whole number.';
         } else {
@@ -71,6 +71,10 @@ function saveReviewed(array $rows): array
                     $issueDate = Issues::normaliseDate($issueDate, (string) $publication['periodicity']);
                 } catch (IssueException $ex) {
                     $rowError = $ex->getMessage();
+                }
+                // Blank titles fall back to the "Publication - MM/YYYY" default.
+                if ($rowError === null && $title === '') {
+                    $title = Issues::defaultTitle((string) $publication['name'], $issueDate, (string) $publication['periodicity']);
                 }
             }
         }
@@ -144,13 +148,14 @@ function fieldValues(array $pending, string $tempId, array $rowValues): array
     }
 
     $m = $pending['meta'] ?? [];
-    $title = (string) ($m['title'] ?? '');
 
+    // The title starts blank so the "Publication - MM/YYYY" default applies;
+    // special issues get a typed title instead.
     return [
         'publication_id' => '',
         'issue_number' => '',
         'issue_date' => $m['issue_date'] ?? '',
-        'title' => $title !== '' ? $title : pathinfo((string) $pending['name'], PATHINFO_FILENAME),
+        'title' => '',
         'is_special' => '',
         'page_count' => ($m['page_count'] ?? 0) ?: '',
         'author' => $m['author'] ?? '',
@@ -267,7 +272,8 @@ $maxMb = (int) (getenv('UPLOAD_MAX_MB') ?: 100);
                     </label>
 
                     <label>Title
-                        <input type="text" name="issues[<?= e($tempId) ?>][title]" maxlength="200" value="<?= e($v['title']) ?>" required>
+                        <input type="text" name="issues[<?= e($tempId) ?>][title]" maxlength="200" value="<?= e($v['title']) ?>"
+                               placeholder="Leave blank for the default (publication name and issue date)">
                     </label>
 
                     <label>Author (prefilled, not stored)
