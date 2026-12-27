@@ -138,53 +138,42 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
         <?php if ($publications === []): ?>
             <p>No publications yet.</p>
         <?php else: ?>
-            <div class="table-wrap">
-            <table>
-                <thead>
-                <tr>
-                    <th scope="col">Logo</th>
-                    <th scope="col">Name</th>
-                    <th scope="col">Periodicity</th>
-                    <th scope="col">Website</th>
-                    <th scope="col">Flags</th>
-                    <th scope="col"><span class="visually-hidden">Actions</span></th>
-                </tr>
-                </thead>
-                <tbody>
+            <ul class="publication-grid" role="list">
                 <?php foreach ($publications as $pub): ?>
-                    <tr>
-                        <td>
+                    <li class="publication-card">
+                        <div class="publication-card__logo">
                             <?php if (!empty($pub['logo']) && !empty($pub['logo_mime'])): ?>
                                 <img src="data:<?= e($pub['logo_mime']) ?>;base64,<?= base64_encode((string) $pub['logo']) ?>"
-                                     alt="" width="48" height="48" loading="lazy">
+                                     alt="" loading="lazy">
                             <?php endif; ?>
-                        </td>
-                        <td><?= e($pub['name']) ?></td>
-                        <td><?= e($pub['periodicity']) ?></td>
-                        <td>
-                            <?php if (!empty($pub['website'])): ?>
-                                <a href="<?= e($pub['website']) ?>" rel="noopener noreferrer" target="_blank"><?= e($pub['website']) ?></a>
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <?php if ((int) $pub['is_subscriber'] === 1): ?>Subscriber<?php endif; ?>
-                            <?php if ((int) $pub['is_out_of_print'] === 1): ?>Out of print<?php endif; ?>
-                        </td>
-                        <td>
+                        </div>
+                        <h2 class="publication-card__name"><?= e($pub['name']) ?></h2>
+                        <p class="publication-card__periodicity"><?= e(ucfirst((string) $pub['periodicity'])) ?></p>
+                        <?php if ((int) $pub['is_subscriber'] === 1 || (int) $pub['is_out_of_print'] === 1): ?>
+                            <p class="publication-card__flags">
+                                <?php if ((int) $pub['is_subscriber'] === 1): ?>Subscriber<?php endif; ?>
+                                <?php if ((int) $pub['is_subscriber'] === 1 && (int) $pub['is_out_of_print'] === 1): ?> · <?php endif; ?>
+                                <?php if ((int) $pub['is_out_of_print'] === 1): ?>Out of print<?php endif; ?>
+                            </p>
+                        <?php endif; ?>
+                        <?php if (!empty($pub['website'])): ?>
+                            <a class="publication-card__website" href="<?= e($pub['website']) ?>" rel="noopener noreferrer" target="_blank">
+                                <?= e($pub['website']) ?>
+                            </a>
+                        <?php endif; ?>
+                        <div class="publication-card__actions">
                             <a href="?action=edit&amp;id=<?= (int) $pub['id'] ?>">Edit</a>
-                            <form method="post" action="<?= e($self) ?>" class="inline"
+                            <form method="post" action="<?= e($self) ?>"
                                   onsubmit="return confirm('Delete this publication? This cannot be undone.');">
                                 <?= Csrf::field() ?>
                                 <input type="hidden" name="op" value="delete">
                                 <input type="hidden" name="id" value="<?= (int) $pub['id'] ?>">
                                 <button type="submit" class="danger">Delete</button>
                             </form>
-                        </td>
-                    </tr>
+                        </div>
+                    </li>
                 <?php endforeach; ?>
-                </tbody>
-            </table>
-            </div>
+            </ul>
         <?php endif; ?>
 
     <?php elseif ($action === 'form'): ?>
@@ -258,7 +247,7 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                 <?php if ($currentLogo !== null): ?>
                     <p>
                         <img src="data:<?= e($currentLogo['mime']) ?>;base64,<?= base64_encode($currentLogo['data']) ?>"
-                             alt="Current logo" width="96" height="96">
+                             alt="Current logo" class="publication-logo-preview">
                     </p>
                 <?php endif; ?>
                 <input type="file" id="logo" name="logo" accept="image/jpeg,image/png,image/webp"

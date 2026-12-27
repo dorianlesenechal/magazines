@@ -23,6 +23,27 @@ if ($navBasePath !== '' && ($navRequestPath === $navBasePath || str_starts_with(
     $navRequestPath = substr($navRequestPath, strlen($navBasePath)) ?: '/';
 }
 
+$libraryChildren = [
+    [
+        'label' => 'Continue',
+        'path' => '/recent',
+        'matches' => ['/recent', '/viewer.php'],
+    ],
+];
+
+if (is_array($navUser) && ($navUser['role'] ?? '') === 'admin') {
+    $libraryChildren[] = [
+        'label' => 'Publications',
+        'path' => '/admin/publications.php',
+        'matches' => ['/admin/publications.php'],
+    ];
+    $libraryChildren[] = [
+        'label' => 'Issues',
+        'path' => '/admin/issues.php',
+        'matches' => ['/admin/issues.php'],
+    ];
+}
+
 $navItems = [
     [
         'label' => 'Home',
@@ -32,25 +53,12 @@ $navItems = [
         'icon' => '<path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/>',
     ],
     [
-        'label' => 'Continue',
-        'path' => '/recent',
-        'matches' => ['/recent', '/viewer.php'],
-        'mobile' => true,
-        'icon' => '<circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/>',
-    ],
-    [
         'label' => 'Library',
         'path' => '/library',
         'matches' => ['/library', '/library.php'],
+        'children' => $libraryChildren,
         'mobile' => true,
         'icon' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
-    ],
-    [
-        'label' => 'My settings',
-        'path' => '/settings.php',
-        'matches' => ['/settings.php'],
-        'mobile' => true,
-        'icon' => '<path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="m19.4 15 .1.1a1.8 1.8 0 1 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 1 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 1 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 1 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 1 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 1 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 1 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 1 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3z"/>',
     ],
 ];
 
@@ -62,29 +70,26 @@ if (is_array($navUser) && ($navUser['role'] ?? '') === 'admin') {
         'mobile' => true,
         'icon' => '<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16.5v3A1.5 1.5 0 0 1 18.5 21h-13A1.5 1.5 0 0 1 4 19.5v-3"/>',
     ];
+}
+
+$navItems[] = [
+    'label' => 'My settings',
+    'path' => '/settings.php',
+    'matches' => ['/settings.php'],
+    'mobile' => true,
+    'icon' => '<path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="m19.4 15 .1.1a1.8 1.8 0 1 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 1 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 1 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 1 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 1 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 1 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 1 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 1 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3z"/>',
+];
+
+if (is_array($navUser) && ($navUser['role'] ?? '') === 'admin') {
     $navItems[] = [
-        'label' => 'Publications',
-        'path' => '/admin/publications.php',
-        'matches' => ['/admin/publications.php'],
-        'mobile' => false,
-        'icon' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
-    ];
-    $navItems[] = [
-        'label' => 'Issues',
-        'path' => '/admin/issues.php',
-        'matches' => ['/admin/issues.php'],
-        'mobile' => false,
-        'icon' => '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>',
-    ];
-    $navItems[] = [
-        'label' => 'Admin settings',
+        'label' => 'Settings',
         'path' => '/admin/settings.php',
         'matches' => ['/admin/settings.php', '/admin/mail.php'],
         'mobile' => true,
         'icon' => '<path d="M4 21v-7m0-4V3"/><path d="M12 21v-9m0-4V3"/><path d="M20 21v-5m0-4V3"/><path d="M2 14h4m4-4h4m4 6h4"/>',
     ];
     $navItems[] = [
-        'label' => 'Users',
+        'label' => 'User',
         'path' => '/admin/users.php',
         'matches' => ['/admin/users.php'],
         'mobile' => true,
@@ -108,19 +113,66 @@ $mobileNavItems = array_values(array_filter(
 <?php if ($navUser !== null): ?>
     <nav class="app-sidebar" aria-label="Main navigation">
         <?php foreach ($navItems as $item): ?>
-            <a class="app-nav-link" href="<?= htmlspecialchars($navUrl($item['path']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"<?= in_array($navRequestPath, $item['matches'], true) ? ' aria-current="page"' : '' ?>>
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><?= $item['icon'] ?></svg>
-                <span><?= htmlspecialchars($item['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
-            </a>
+            <?php
+            $itemIsCurrent = in_array($navRequestPath, $item['matches'], true);
+            $children = $item['children'] ?? [];
+            $childIsCurrent = array_filter(
+                $children,
+                static fn(array $child): bool => in_array($navRequestPath, $child['matches'], true)
+            ) !== [];
+            ?>
+            <div class="app-nav-group<?= $childIsCurrent ? ' app-nav-group--active' : '' ?>">
+                <a class="app-nav-link" href="<?= htmlspecialchars($navUrl($item['path']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"<?= $itemIsCurrent ? ' aria-current="page"' : '' ?>>
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><?= $item['icon'] ?></svg>
+                    <span><?= htmlspecialchars($item['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
+                </a>
+                <?php if ($children !== []): ?>
+                    <ul class="app-nav-submenu" aria-label="Library submenu">
+                        <?php foreach ($children as $child): ?>
+                            <li>
+                                <a class="app-nav-sublink" href="<?= htmlspecialchars($navUrl($child['path']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"<?= in_array($navRequestPath, $child['matches'], true) ? ' aria-current="page"' : '' ?>>
+                                    <?= htmlspecialchars($child['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
+                                </a>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
         <?php endforeach; ?>
     </nav>
 
     <nav class="app-tabbar" aria-label="Main navigation">
         <?php foreach ($mobileNavItems as $item): ?>
-            <a class="app-nav-link" href="<?= htmlspecialchars($navUrl($item['path']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"<?= in_array($navRequestPath, $item['matches'], true) ? ' aria-current="page"' : '' ?>>
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><?= $item['icon'] ?></svg>
-                <span><?= htmlspecialchars($item['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
-            </a>
+            <?php
+            $itemIsCurrent = in_array($navRequestPath, $item['matches'], true)
+                || array_filter(
+                    $item['children'] ?? [],
+                    static fn(array $child): bool => in_array($navRequestPath, $child['matches'], true)
+                ) !== [];
+            ?>
+            <?php if (!empty($item['children'])): ?>
+                <details class="app-tab-library">
+                    <summary class="app-nav-link<?= $itemIsCurrent ? ' app-nav-link--active' : '' ?>">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><?= $item['icon'] ?></svg>
+                        <span><?= htmlspecialchars($item['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
+                    </summary>
+                    <ul class="app-tab-library__menu" aria-label="Library submenu">
+                        <li><a class="app-nav-sublink" href="<?= htmlspecialchars($navUrl($item['path']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">Browse library</a></li>
+                        <?php foreach ($item['children'] as $child): ?>
+                            <li>
+                                <a class="app-nav-sublink" href="<?= htmlspecialchars($navUrl($child['path']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"<?= in_array($navRequestPath, $child['matches'], true) ? ' aria-current="page"' : '' ?>>
+                                    <?= htmlspecialchars($child['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
+                                </a>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </details>
+            <?php else: ?>
+                <a class="app-nav-link" href="<?= htmlspecialchars($navUrl($item['path']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"<?= $itemIsCurrent ? ' aria-current="page"' : '' ?>>
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><?= $item['icon'] ?></svg>
+                    <span><?= htmlspecialchars($item['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
+                </a>
+            <?php endif; ?>
         <?php endforeach; ?>
     </nav>
 <?php endif; ?>

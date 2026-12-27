@@ -186,8 +186,7 @@ final class GitHubUpdater
         $optionsSet = curl_setopt_array($handle, [
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS => 4,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+            ...self::httpsProtocolOptions(),
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_TIMEOUT => 60,
             CURLOPT_SSL_VERIFYPEER => true,
@@ -245,6 +244,27 @@ final class GitHubUpdater
         }
 
         return [$status, $output];
+    }
+
+    /**
+     * @return array<int, int|string>
+     */
+    private static function httpsProtocolOptions(): array
+    {
+        if (defined('CURLOPT_PROTOCOLS_STR') && defined('CURLOPT_REDIR_PROTOCOLS_STR')) {
+            return [
+                constant('CURLOPT_PROTOCOLS_STR') => 'https',
+                constant('CURLOPT_REDIR_PROTOCOLS_STR') => 'https',
+            ];
+        }
+        if (PHP_VERSION_ID >= 80300) {
+            throw new RuntimeException('The PHP cURL extension must support secure protocol options.');
+        }
+
+        return [
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+        ];
     }
 
     private static function unpack(string $archivePath, string $package): void
