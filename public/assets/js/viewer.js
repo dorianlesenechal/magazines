@@ -1,0 +1,286 @@
+// PDF.js pinned version (cdnjs). Update deliberately, not automatically.
+import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.5.438/pdf.min.mjs';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.5.438/pdf.worker.min.mjs';
+
+const SAVE_DEBOUNCE_MS = 1000;
+const ZOOM_STEP = 1.25;
+const ZOOM_MIN = 0.25;
+const ZOOM_MAX = 4;
+
+const root = document.getElementById('viewer');
+const stage = document.getElementById('stage');
+const canvas = document.getElementById('pdf-canvas');
+const ctx = canvas.getContext('2d');
+const counter = document.getElementById('page-counter');
+const errorBox = document.getElementById('viewer-error');
+const btnPrev = document.getElementById('btn-prev');
+const btnNext = document.getElementById('btn-next');
+const btnZoomIn = document.getElementById('btn-zoom-in');
+const btnZoomOut = document.getElementById('btn-zoom-out');
+const btnFit = document.getElementById('btn-fit');
+const btnStatus = document.getElementById('btn-status');
+const statusLabel = document.getElementById('status-label');
+
+const cfg = {
+    issueId: Number(root.dataset.issueId),
+    pdfUrl: root.dataset.pdfUrl,
+    endpoint: root.dataset.endpoint,
+    csrf: root.dataset.csrf,
+    status: root.dataset.status,
+    lastPage: Math.max(1, Number(root.dataset.lastPage) || 1),
+};
+
+const view = {
+    pdf: null,
+    numPages: 0,
+    page: 1,
+    fitWidth: true,
+    zoom: 1,
+    renderTask: null,
+    rendering: false,
+    pendingPage: null,
+    saveTimer: null,
+    lastSavedPage: 0,
+    status: cfg.status,
+};
+
+// ---------- Networking ----------
+
+/**
+ * POST form data to the reading-state endpoint with the CSRF token.
+ * @param {Record<string, string|number>} data
+ * @param {boolean} keepalive Use keepalive so the request survives page unload.
+ * @returns {Promise<Response>}
+ */
+function post(data, keepalive = false) {
+    const body = new URLSearchParams({ csrf_token: cfg.csrf, issue_id: String(cfg.issueId), ...data });
+    return fetch(cfg.endpoint, {
+        method: 'POST',
+        body,
+        credentials: 'same-origin',
+        keepalive,
+        headers: { 'Accept': 'application/json' },
+    });
+}
+
+function scheduleProgressSave() {
+    clearTimeout(view.saveTimer);
+    view.saveTimer = setTimeout(saveProgressNow, SAVE_DEBOUNCE_MS);
+}
+
+async function saveProgressNow(keepalive = false) {
+    clearTimeout(view.saveTimer);
+    view.saveTimer = null;
+    if (view.page === view.lastSavedPage) return;
+
+    const page = view.page;
+    try {
+        const res = await post({ action: 'progress', last_page: page }, keepalive);
+        if (res.ok) view.lastSavedPage = page;
+    } catch {
+        // Network failure: the next page change will retry.
+    }
+}
+
+async function setStatus(status) {
+    try {
+        const res = await post({ action: 'status', status });
+        if (!res.ok) throw new Error('Status update failed');
+        view.status = status;
+        updateStatusButton();
+    } catch {
+        showError('Could not update reading status. Please try again.');
+    }
+}
+
+// ---------- UI helpers ----------
+
+function showError(message) {
+    errorBox.textContent = message;
+    errorBox.hidden = false;
+}
+
+function updateStatusButton() {
+    statusLabel.textContent = view.status === 'read' ? 'Mark unread' : 'Mark read';
+    btnStatus.setAttribute('aria-pressed', String(view.status === 'read'));
+}
+
+function updateControls() {
+    const total = view.numPages;
+    counter.textContent = `${view.page} / ${total}`;
+    btnPrev.disabled = view.page <= 1;
+    btnNext.disabled = view.page >= total;
+    btnFit.setAttribute('aria-pressed', String(view.fitWidth));
+}
+
+// ---------- Rendering ----------
+
+/**
+ * Compute the render scale for the current page.
+ * @param {import('pdfjs-dist').PDFPageProxy} page
+ */
+function computeScale(page) {
+    const base = page.getViewport({ scale: 1 });
+    if (view.fitWidth) {
+        const available = Math.max(1, stage.clientWidth - 32);
+        return available / base.width;
+    }
+    return view.zoom;
+}
+
+async function renderPage(pageNumber) {
+    if (!view.pdf) return;
+
+    // Serialise renders: if one is running, remember the latest request only.
+    if (view.rendering) {
+        view.pendingPage = pageNumber;
+        if (view.renderTask) view.renderTask.cancel();
+        return;
+    }
+
+    view.rendering = true;
+    try {
+        const page = await view.pdf.getPage(pageNumber);
+        const scale = computeScale(page);
+        const viewport = page.getViewport({ scale });
+        const dpr = window.devicePixelRatio || 1;
+
+        canvas.width = Math.floor(viewport.width * dpr);
+        canvas.height = Math.floor(viewport.height * dpr);
+        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.height = `${Math.floor(viewport.height)}px`;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        view.renderTask = page.render({ canvasContext: ctx, viewport });
+        await view.renderTask.promise;
+    } catch (err) {
+        if (err?.name !== 'RenderingCancelledException') {
+            showError('This page could not be rendered.');
+            console.error(err);
+        }
+    } finally {
+        view.rendering = false;
+        view.renderTask = null;
+        if (view.pendingPage !== null) {
+            const next = view.pendingPage;
+            view.pendingPage = null;
+            renderPage(next);
+        }
+    }
+}
+
+/**
+ * Navigate to a page, clamped to the valid range.
+ * @param {number} pageNumber
+ */
+function goTo(pageNumber) {
+    if (!view.numPages) return;
+    const target = Math.min(Math.max(1, pageNumber), view.numPages);
+    view.page = target;
+    updateControls();
+    renderPage(target);
+    scheduleProgressSave();
+
+    // Auto-mark read on reaching the last page.
+    if (target === view.numPages && view.status !== 'read') {
+        setStatus('read');
+    }
+}
+
+function setZoom(newZoom) {
+    view.fitWidth = false;
+    view.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, newZoom));
+    updateControls();
+    renderPage(view.page);
+}
+
+function currentEffectiveZoom() {
+    if (!view.pdf) return 1;
+    return view.zoom;
+}
+
+// ---------- Event wiring ----------
+
+btnPrev.addEventListener('click', () => goTo(view.page - 1));
+btnNext.addEventListener('click', () => goTo(view.page + 1));
+btnZoomIn.addEventListener('click', () => setZoom(currentEffectiveZoom() * ZOOM_STEP));
+btnZoomOut.addEventListener('click', () => setZoom(currentEffectiveZoom() / ZOOM_STEP));
+
+btnFit.addEventListener('click', () => {
+    view.fitWidth = true;
+    updateControls();
+    renderPage(view.page);
+});
+
+btnStatus.addEventListener('click', () => {
+    setStatus(view.status === 'read' ? 'unread' : 'read');
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const tag = event.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+    switch (event.key) {
+        case 'ArrowLeft':
+        case 'ArrowUp':
+            event.preventDefault();
+            goTo(view.page - 1);
+            break;
+        case 'ArrowRight':
+        case 'ArrowDown':
+            event.preventDefault();
+            goTo(view.page + 1);
+            break;
+    }
+});
+
+// Re-fit on viewport resize when in fit-width mode.
+let resizeFrame = null;
+window.addEventListener('resize', () => {
+    if (!view.fitWidth || !view.pdf) return;
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(() => renderPage(view.page));
+});
+
+// Flush a pending save when the page is hidden or closed.
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && view.saveTimer) {
+        saveProgressNow(true);
+    }
+});
+
+// ---------- Startup ----------
+
+async function init() {
+    updateStatusButton();
+
+    try {
+        view.pdf = await pdfjsLib.getDocument({ url: cfg.pdfUrl, withCredentials: true }).promise;
+    } catch (err) {
+        showError('The issue could not be loaded.');
+        console.error(err);
+        return;
+    }
+
+    view.numPages = view.pdf.numPages;
+    view.page = Math.min(Math.max(1, cfg.lastPage), view.numPages);
+    view.lastSavedPage = view.page;
+    updateControls();
+
+    // Mark in progress on first open when still unread.
+    if (view.status === 'unread') {
+        setStatus('in_progress').catch(() => {});
+    }
+
+    await renderPage(view.page);
+
+    // Resume at the last page; reaching it immediately still marks read via goTo.
+    if (view.page === view.numPages && view.status !== 'read' && cfg.lastPage === view.numPages) {
+        setStatus('read');
+    }
+}
+
+init();
