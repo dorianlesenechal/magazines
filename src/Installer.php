@@ -136,7 +136,7 @@ final class Installer
         }
         $directory = self::withoutPublicDirectory($directory);
 
-        $prefix = $directory === '/' || $directory === '.' ? '' : '/' . trim($directory, '/');
+        $prefix = in_array($directory, ['', '/', '.'], true) ? '' : '/' . trim($directory, '/');
         return $prefix . '/setup.php';
     }
 
