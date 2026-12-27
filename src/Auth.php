@@ -35,14 +35,19 @@ final class Auth
     private const SESSION_USER_KEY = 'auth_user_id';
     private const ADMIN_BOOTSTRAP_LOCK = 'register_admin_bootstrap';
 
-    private static ?string $dummyHash = null;
-
-    /** Starts the session with hardened cookie settings. Safe to call repeatedly. */
+    /**
+     * Starts the session. Cookie flags (HttpOnly, SameSite=Lax, Secure when
+     * APP_BASE_URL is https) and strict mode come from the ini settings in
+     * src/bootstrap.php, so they are not overridden here. Safe to call repeatedly.
+     */
     public static function startSession(): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) {
             return;
         }
+
+        session_start();
+    }
 
         $secure = ($_SERVER['HTTPS'] ?? '') === 'on' || (int)($_SERVER['SERVER_PORT'] ?? 0) === 443;
 
