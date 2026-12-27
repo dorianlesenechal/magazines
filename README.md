@@ -1,5 +1,7 @@
 # LS.eu Newsstand
 
+[AI GENERATED]
+
 Personal-use PDF newspaper and magazine reader.
 
 ## Requirements
