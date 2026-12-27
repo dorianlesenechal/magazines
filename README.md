@@ -12,26 +12,23 @@ Personal-use PDF newspaper and magazine reader.
 
 ## Deployment
 
-1. Enable SSH and HTTPS for the site. Set the document root to the project
-   root so its `.htaccess` routes requests through `public/`. If the host
-   requires `public/` as the document root, point it there instead. Use the
+1. Enable SSH and HTTPS for the site. Set the website document root to the
+   project root so its `.htaccess` routes requests through `public/`. Use the
    canonical HTTPS site URL in setup, without `/public`.
-2. Clone the public repository and install its dependencies. Replace
-   `/absolute/path/to/project` with the site's project directory:
+2. SSH into the website root directory. It must be empty for the clone command:
 
    ```sh
-   APP_DIR="/absolute/path/to/project"
-   git clone --branch main https://github.com/dorianlesenechal/magazines.git "$APP_DIR"
-   composer --working-dir="$APP_DIR" install --no-dev --optimize-autoloader --no-interaction
+   git clone --branch main https://github.com/dorianlesenechal/magazines.git .
+   composer install --no-dev --optimize-autoloader --no-interaction
    ```
 3. Before opening setup, create the required one-time installer token in the
-   project directory. Use the same `APP_DIR` value as above:
+   website root directory:
 
    ```sh
    umask 077
-   php -r 'echo bin2hex(random_bytes(32));' > "$APP_DIR/.install-token"
-   chmod 600 "$APP_DIR/.install-token"
-   cat "$APP_DIR/.install-token"
+   php -r 'echo bin2hex(random_bytes(32));' > .install-token
+   chmod 600 .install-token
+   cat .install-token
    ```
 
    Keep the displayed token private and enter it on the setup page. The PHP
@@ -49,7 +46,6 @@ web directory. Do not use world-writable permissions such as `777`.
 ## Security
 
 - Serve the site over HTTPS and never commit `.env` or `.install-token`.
-- Confirm the host applies the root `.htaccess` when the project root is the
-  document root; otherwise use `public/` as the document root.
+- Confirm the host applies the root `.htaccess` so only `public/` is web-visible.
 - Keep `storage/` private and rotate `APP_KEY` only after re-encrypting
   `smtp_password_enc`.
