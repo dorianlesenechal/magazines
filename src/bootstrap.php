@@ -9,7 +9,7 @@ declare(strict_types=1);
  * Composer autoloading, configures error handling and logging, prepares
  * storage directories, and validates critical configuration.
  *
- * Required from public/index.php and any CLI entry point.
+ * Shared by direct public PHP endpoints and CLI entry points.
  */
 
 // ---------------------------------------------------------------------------
@@ -21,6 +21,7 @@ if (!defined('APP_ROOT')) {
 }
 
 require_once APP_ROOT . '/src/Installer.php';
+Installer::enforceHttps();
 Installer::redirectIfNeeded();
 
 if (!defined('APP_STORAGE')) {
@@ -268,7 +269,7 @@ register_shutdown_function(
 );
 
 // ---------------------------------------------------------------------------
-// 3. Timezone and session hardening (session is started by App\Core\Session)
+// 3. Timezone and session hardening (Auth starts the session when needed)
 // ---------------------------------------------------------------------------
 
 date_default_timezone_set('UTC');
@@ -347,10 +348,5 @@ if (!defined('APP_BASE_URL')) {
     define('APP_BASE_URL', rtrim($baseUrl, '/'));
 }
 
-if (!defined('APP_GS_ENABLED')) {
-    define('APP_GS_ENABLED', filter_var(app_env('GS_ENABLED', 'false'), FILTER_VALIDATE_BOOLEAN));
-}
+require_once APP_ROOT . '/src/Layout.php';
 
-if (!defined('APP_GS_BINARY')) {
-    define('APP_GS_BINARY', app_env('GS_BINARY', 'gs') ?? 'gs');
-}

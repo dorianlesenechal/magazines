@@ -1,1 +1,0 @@
-# Ghostscript via exec(), optional

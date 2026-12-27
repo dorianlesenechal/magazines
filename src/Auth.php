@@ -38,9 +38,8 @@ final class Auth
     private static ?string $dummyHash = null;
 
     /**
-     * Starts the session. Cookie flags (HttpOnly, SameSite=Lax, Secure when
-     * APP_BASE_URL is https) and strict mode come from the ini settings in
-     * src/bootstrap.php, so they are not overridden here. Safe to call repeatedly.
+     * Starts the shared application session with secure cookie attributes.
+     * Safe to call repeatedly.
      */
     public static function startSession(): void
     {
@@ -48,7 +47,12 @@ final class Auth
             return;
         }
 
-        $secure = ($_SERVER['HTTPS'] ?? '') === 'on' || (int)($_SERVER['SERVER_PORT'] ?? 0) === 443;
+        $baseUrl = defined('APP_BASE_URL')
+            ? (string) APP_BASE_URL
+            : (string) (getenv('APP_BASE_URL') ?: '');
+        $secure = str_starts_with(strtolower($baseUrl), 'https://')
+            || in_array(strtolower((string) ($_SERVER['HTTPS'] ?? '')), ['on', '1'], true)
+            || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
 
         session_set_cookie_params([
             'lifetime' => 0,
@@ -58,6 +62,7 @@ final class Auth
             'samesite' => 'Lax',
         ]);
         ini_set('session.use_strict_mode', '1');
+        session_name('pdfreader_sid');
         session_start();
     }
 

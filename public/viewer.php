@@ -44,20 +44,22 @@ if ($pageCount > 0) {
     $lastPage = min($lastPage, $pageCount);
 }
 
+$basePath = rtrim((string) (parse_url(APP_BASE_URL, PHP_URL_PATH) ?: ''), '/');
 $csrfToken = Csrf::token();
 $title     = $issue['publication_name'] . ' — ' . $issue['issue_number'];
-$pdfUrl    = '/pdf.php?id=' . $issueId;
-$endpoint  = '/api/reading-state.php';
+$pdfUrl    = $basePath . '/pdf.php?id=' . $issueId;
+$endpoint  = $basePath . '/api/reading-state.php';
 ?>
 <!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?></title>
-    <link rel="stylesheet" href="/assets/css/app.css">
+    <title><?= htmlspecialchars($title . ' · LS.eu Newsstand', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></title>
+    <?php require APP_ROOT . '/templates/theme-head.php'; ?>
 </head>
 <body class="viewer-page">
+<?php require APP_ROOT . '/templates/site-header.php'; ?>
 <main id="viewer"
       class="viewer"
       data-issue-id="<?= htmlspecialchars((string) $issueId, ENT_QUOTES, 'UTF-8') ?>"
@@ -69,7 +71,7 @@ $endpoint  = '/api/reading-state.php';
       data-page-count="<?= htmlspecialchars((string) $pageCount, ENT_QUOTES, 'UTF-8') ?>">
 
     <header class="viewer__toolbar">
-        <a class="btn btn--icon" href="/" aria-label="Back to home">
+        <a class="btn btn--icon" href="<?= htmlspecialchars($basePath . '/', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" aria-label="Back to home">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
         </a>
 
@@ -109,6 +111,6 @@ $endpoint  = '/api/reading-state.php';
     </div>
 </main>
 
-<script type="module" src="/assets/js/viewer.js"></script>
+<script type="module" src="<?= htmlspecialchars($basePath . '/assets/js/viewer.js', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"></script>
 </body>
 </html>

@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use RuntimeException;
-
 /**
  * AES-256-GCM encryption helper keyed by APP_KEY (base64-encoded 32 bytes).
  * Output format: base64(iv | tag | ciphertext), with a 12-byte IV and 16-byte tag.

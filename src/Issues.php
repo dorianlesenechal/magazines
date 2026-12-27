@@ -52,20 +52,30 @@ final class Issues
 
     /**
      * @param array{publication_id:int|string, issue_number:string, issue_date:string, is_special:bool, title:string} $data
+     * @param string $pdfPath Random stored PDF name from the upload flow
      * @param array{blob:string, mime:string}|null $cover
      */
-    public static function create(array $data, ?array $cover): int
+    public static function create(array $data, string $pdfPath, ?array $cover): int
     {
         $v = self::normalise($data);
+        $storage = realpath(self::storageDir());
+        $file = realpath(self::storageDir() . DIRECTORY_SEPARATOR . $pdfPath);
+        if (preg_match('/^[a-f0-9]{32}\.pdf$/', $pdfPath) !== 1
+            || $storage === false
+            || $file === false
+            || !str_starts_with($file, $storage . DIRECTORY_SEPARATOR)) {
+            throw new IssueException('Upload a PDF before creating an issue.');
+        }
 
         $sql = 'INSERT INTO issues
                     (publication_id, issue_number, issue_date, is_special, title, pdf_path, cover, cover_mime)
                 VALUES
-                    (:publication_id, :issue_number, :issue_date, :is_special, :title, NULL, :cover, :cover_mime)';
+                    (:publication_id, :issue_number, :issue_date, :is_special, :title, :pdf_path, :cover, :cover_mime)';
 
         try {
             $stmt = Db::pdo()->prepare($sql);
             self::bindFields($stmt, $v);
+            $stmt->bindValue(':pdf_path', $pdfPath, PDO::PARAM_STR);
             self::bindCover($stmt, $cover);
             $stmt->execute();
         } catch (PDOException $e) {

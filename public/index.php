@@ -2,12 +2,13 @@
 declare(strict_types=1);
 
 /**
- * Front controller: the only web-visible entry point (public/ is the document root).
+ * Front controller for application routes; public/ contains the web-facing files.
  */
 
 define('APP_ROOT', dirname(__DIR__));
 
 require_once APP_ROOT . '/src/Installer.php';
+Installer::enforceHttps();
 Installer::redirectIfNeeded();
 
 ini_set('display_errors', '0');
@@ -78,8 +79,10 @@ function env(string $key, ?string $default = null): ?string
 load_env(APP_ROOT . '/.env');
 
 // Session hardening: custom name, strict mode, HttpOnly + SameSite cookies.
-$isHttps = str_starts_with((string) env('APP_BASE_URL', ''), 'https://');
-session_name('reader_sid');
+$isHttps = str_starts_with(strtolower((string) env('APP_BASE_URL', '')), 'https://')
+    || in_array(strtolower((string) ($_SERVER['HTTPS'] ?? '')), ['on', '1'], true)
+    || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
+session_name('pdfreader_sid');
 ini_set('session.use_strict_mode', '1');
 ini_set('session.use_only_cookies', '1');
 session_set_cookie_params([
@@ -129,8 +132,8 @@ function decorate_issue(array $row): array
     $row['id'] = $id;
     $row['status'] = $status;
     $row['status_label'] = ISSUE_STATUS_LABELS[$status] ?? ISSUE_STATUS_LABELS['unread'];
-    $row['cover_url'] = !empty($row['has_cover']) ? app_url('/cover?issue=' . $id) : null;
-    $row['detail_url'] = app_url('/issue?id=' . $id);
+    $row['cover_url'] = !empty($row['has_cover']) ? app_url('/cover.php?issue=' . $id) : null;
+    $row['detail_url'] = app_url('/viewer.php?id=' . $id);
 
     return $row;
 }

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use PHPMailer\PHPMailer\Exception as MailException;
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\SMTP;
-use RuntimeException;
 
 /**
  * Sends e-mail through the SMTP server configured in the settings table.

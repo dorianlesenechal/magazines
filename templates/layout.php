@@ -6,7 +6,7 @@
  */
 
 $flashes = flash_pull();
-$pageTitle = isset($title) && $title !== '' ? $title . ' · Reader' : 'Reader';
+$pageTitle = isset($title) && $title !== '' ? $title . ' · LS.eu Newsstand' : 'LS.eu Newsstand';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -16,9 +16,10 @@ $pageTitle = isset($title) && $title !== '' ? $title . ' · Reader' : 'Reader';
     <meta name="color-scheme" content="light dark">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <title><?= e($pageTitle) ?></title>
-    <link rel="stylesheet" href="<?= e(url('assets/css/app.css')) ?>">
+    <?php require APP_ROOT . '/templates/theme-head.php'; ?>
 </head>
 <body>
+    <?php require APP_ROOT . '/templates/site-header.php'; ?>
     <main class="app-main">
         <?php if ($flashes !== []): ?>
             <div class="flash-area" role="status" aria-live="polite">

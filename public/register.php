@@ -64,16 +64,12 @@ if (!$registrationOpen) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Create account</title>
-<style>
-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; max-width: 360px; margin: 4rem auto; padding: 0 1rem; }
-label { display: block; margin-top: 1rem; }
-input { width: 100%; box-sizing: border-box; padding: .5rem; margin-top: .25rem; }
-button { margin-top: 1.25rem; padding: .5rem 1rem; }
-.error { color: #b00020; }
-</style>
+<title>Create account · LS.eu Newsstand</title>
+<?php require APP_ROOT . '/templates/theme-head.php'; ?>
 </head>
 <body>
+<?php require APP_ROOT . '/templates/site-header.php'; ?>
+<main class="auth">
 <h1>Create account</h1>
 
 <?php if ($error !== null): ?>
@@ -106,5 +102,6 @@ button { margin-top: 1.25rem; padding: .5rem 1rem; }
 <?php endif; ?>
 
 <p><a href="login.php">Back to sign in</a></p>
+</main>
 </body>
 </html>

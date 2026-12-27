@@ -9,6 +9,7 @@ header('Cache-Control: no-store');
 
 const INVALID_LINK_MESSAGE = 'This reset link is invalid or has expired. Please request a new one.';
 
+$basePath = rtrim((string) (parse_url(APP_BASE_URL, PHP_URL_PATH) ?: ''), '/');
 $rawToken = (string) ($_GET['token'] ?? '');
 $errors = [];
 $done = false;
@@ -53,20 +54,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Reset password</title>
-    <link rel="stylesheet" href="/assets/css/app.css">
+    <title>Reset password · LS.eu Newsstand</title>
+    <?php require APP_ROOT . '/templates/theme-head.php'; ?>
 </head>
 <body>
+<?php require APP_ROOT . '/templates/site-header.php'; ?>
 <main class="auth">
     <h1>Reset password</h1>
 
     <?php if ($done): ?>
         <p class="notice" role="status">Your password has been updated.</p>
-        <p><a href="/login">Sign in</a></p>
+        <p><a href="<?= htmlspecialchars($basePath . '/login.php', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">Sign in</a></p>
 
     <?php elseif ($invalid): ?>
         <p class="notice notice-error" role="alert"><?= htmlspecialchars(INVALID_LINK_MESSAGE, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></p>
-        <p><a href="/forgot">Request a new link</a></p>
+        <p><a href="<?= htmlspecialchars($basePath . '/forgot.php', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">Request a new link</a></p>
 
     <?php else: ?>
         <?php foreach ($errors as $error): ?>

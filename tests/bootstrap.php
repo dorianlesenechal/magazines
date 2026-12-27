@@ -32,6 +32,7 @@ if (!preg_match('/_test$/i', (string) getenv('DB_NAME'))) {
 }
 
 date_default_timezone_set('UTC');
+define('APP_ROOT', $root);
 define('APP_BASE_URL', rtrim((string) getenv('APP_BASE_URL'), '/'));
 
 require_once $root . '/vendor/autoload.php';
@@ -43,3 +44,7 @@ require_once $root . '/src/Auth.php';
 require_once $root . '/src/PasswordReset.php';
 require_once $root . '/src/Uploads.php';
 require_once $root . '/src/Mailer.php';
+require_once $root . '/src/Installer.php';
+require_once $root . '/src/Issues.php';
+require_once $root . '/src/Router.php';
+require_once $root . '/src/View.php';

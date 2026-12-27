@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../src/Installer.php';
+if (!defined('APP_ROOT')) {
+    define('APP_ROOT', dirname(__DIR__));
+}
+require_once APP_ROOT . '/src/Installer.php';
 
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
@@ -10,6 +13,7 @@ header('Referrer-Policy: no-referrer');
 header('Cache-Control: no-store');
 ini_set('display_errors', '0');
 error_reporting(E_ALL);
+Installer::enforceHttps();
 
 if (Installer::needsSetup() === false) {
     $config = Installer::readConfig();
@@ -17,7 +21,32 @@ if (Installer::needsSetup() === false) {
     exit;
 }
 
-$https = ($_SERVER['HTTPS'] ?? '') === 'on' || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
+if (!Installer::hasSetupToken()) {
+    http_response_code(503);
+    ?>
+    <!doctype html>
+    <html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Setup is locked · LS.eu Newsstand</title>
+        <?php require APP_ROOT . '/templates/theme-head.php'; ?>
+    </head>
+    <body>
+    <?php require APP_ROOT . '/templates/site-header.php'; ?>
+    <main>
+        <h1>Setup is locked</h1>
+        <p>An operator must create a one-time <code>.install-token</code> file in the project root, outside the web root, before installation can continue.</p>
+        <p>Use a random 64-character hexadecimal token, restrict the file to the PHP/application owner, and remove it from deployment artifacts after setup.</p>
+    </main>
+    </body>
+    </html>
+    <?php
+    exit;
+}
+
+$https = in_array(strtolower((string) ($_SERVER['HTTPS'] ?? '')), ['on', '1'], true)
+    || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
 session_set_cookie_params([
     'lifetime' => 0,
     'path' => '/',
@@ -90,10 +119,10 @@ $h = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | E
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Set up Magazine Reader</title>
+    <title>Set up LS.eu Newsstand</title>
+    <?php require APP_ROOT . '/templates/theme-head.php'; ?>
     <style>
-        :root { color-scheme: light dark; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-        body { max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+        .setup-content { max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
         h1 { line-height: 1.15; }
         fieldset { border: 1px solid #8886; border-radius: .8rem; margin: 1.25rem 0; padding: 1rem; }
         label { display: block; margin: .85rem 0; font-weight: 600; }
@@ -104,9 +133,10 @@ $h = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | E
     </style>
 </head>
 <body>
-<main>
-    <h1>Set up Magazine Reader</h1>
-    <p>Connect the MariaDB database, choose the site URL, and create its first administrator account.</p>
+<?php require APP_ROOT . '/templates/site-header.php'; ?>
+<main class="setup-content">
+    <h1>Set up LS.eu Newsstand</h1>
+    <p>Connect the MariaDB database, choose the HTTPS site URL, and create its first administrator account.</p>
     <p class="hint">On shared hosting, create the database in your hosting control panel first if your database user cannot create databases. The installer will create the application tables.</p>
 
     <?php if ($error !== null): ?>
@@ -118,6 +148,10 @@ $h = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | E
 
         <fieldset>
             <legend>Database</legend>
+            <label>
+                One-time installation token
+                <input name="install_token" type="password" minlength="64" maxlength="64" required autocomplete="off">
+            </label>
             <label>
                 Database host
                 <input name="db_host" value="<?= $h($values['db_host']) ?>" required autocomplete="off">
@@ -164,7 +198,7 @@ $h = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | E
             </label>
         </fieldset>
 
-        <button type="submit">Install Magazine Reader</button>
+        <button type="submit">Install LS.eu Newsstand</button>
     </form>
 </main>
 </body>

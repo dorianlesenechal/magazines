@@ -33,6 +33,70 @@ final class Installer
         }
     }
 
+    public static function enforceHttps(): void
+    {
+        if (in_array(strtolower((string) ($_SERVER['HTTPS'] ?? '')), ['on', '1'], true)
+            || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443) {
+            return;
+        }
+
+        $config = self::readConfig();
+        $baseUrl = $config['APP_BASE_URL'] ?? '';
+        try {
+            $base = $baseUrl !== '' ? parse_url($baseUrl) : false;
+        } catch (ValueError) {
+            $base = false;
+        }
+
+        $host = is_array($base) ? (string) ($base['host'] ?? '') : '';
+        if ($host === '') {
+            $host = (string) ($_SERVER['SERVER_NAME'] ?? '');
+        }
+        if (self::isLocalHost($host)) {
+            if (self::isLocalHost((string) ($_SERVER['HTTP_HOST'] ?? ''))) {
+                return;
+            }
+            http_response_code(400);
+            exit('HTTPS is required for setup and sign-in.');
+        }
+        if ($host === '' || preg_match('/^[A-Za-z0-9.-]+$/', $host) !== 1) {
+            http_response_code(400);
+            exit('HTTPS is required for setup and sign-in.');
+        }
+
+        $port = is_array($base) && strtolower((string) ($base['scheme'] ?? '')) === 'https'
+            ? (int) ($base['port'] ?? 443)
+            : 443;
+        $origin = 'https://' . $host . ($port !== 443 ? ':' . $port : '');
+        $request = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+        try {
+            $requestParts = parse_url($request);
+        } catch (ValueError) {
+            $requestParts = false;
+        }
+
+        if (!is_array($requestParts) || isset($requestParts['host'])
+            || str_contains($request, "\r") || str_contains($request, "\n")) {
+            http_response_code(400);
+            exit('Invalid request URL.');
+        }
+
+        $path = (string) ($requestParts['path'] ?? '/');
+        if (!str_starts_with($path, '/') || str_starts_with($path, '//')) {
+            http_response_code(400);
+            exit('Invalid request URL.');
+        }
+        $query = isset($requestParts['query']) ? '?' . $requestParts['query'] : '';
+
+        header('Location: ' . $origin . $path . $query, true, 308);
+        exit;
+    }
+
+    public static function hasSetupToken(): bool
+    {
+        return self::readSetupToken() !== null;
+    }
+
     public static function needsSetup(): bool
     {
         if (self::$setupNeeded !== null) {
@@ -102,6 +166,7 @@ final class Installer
         if (in_array(basename($directory), ['admin', 'api'], true)) {
             $directory = dirname($directory);
         }
+        $directory = self::withoutPublicDirectory($directory);
 
         $prefix = $directory === '/' || $directory === '.' ? '' : '/' . trim($directory, '/');
         return $prefix . '/setup.php';
@@ -110,6 +175,7 @@ final class Installer
     public static function loginUrl(?string $baseUrl = null): string
     {
         $path = $baseUrl === null ? '' : (string) (parse_url($baseUrl, PHP_URL_PATH) ?: '');
+        $path = self::withoutPublicDirectory($path);
         return rtrim($path, '/') . '/login.php';
     }
 
@@ -120,7 +186,8 @@ final class Installer
             $host = 'localhost';
         }
 
-        $https = ($_SERVER['HTTPS'] ?? '') === 'on' || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
+        $https = in_array(strtolower((string) ($_SERVER['HTTPS'] ?? '')), ['on', '1'], true)
+            || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
         $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '/setup.php'));
         $path = dirname($script);
         if ($path === '.' || $path === '/') {
@@ -128,8 +195,20 @@ final class Installer
         } else {
             $path = '/' . trim($path, '/');
         }
+        $path = self::withoutPublicDirectory($path);
 
         return ($https ? 'https://' : 'http://') . $host . $path;
+    }
+
+    private static function withoutPublicDirectory(string $path): string
+    {
+        $path = rtrim($path, '/');
+        if (strtolower(basename($path)) !== 'public') {
+            return $path;
+        }
+
+        $parent = dirname($path);
+        return $parent === '/' || $parent === '.' ? '' : rtrim($parent, '/');
     }
 
     /**
@@ -137,6 +216,14 @@ final class Installer
      */
     public static function install(array $input): void
     {
+        $expectedToken = self::readSetupToken();
+        if ($expectedToken === null) {
+            throw new RuntimeException('Setup is locked. Create the one-time .install-token file outside the web root.');
+        }
+        if (!hash_equals($expectedToken, self::input($input, 'install_token'))) {
+            throw new RuntimeException('The one-time installation token is invalid.');
+        }
+
         $oldConfig = self::readConfig();
         $host = trim(self::input($input, 'db_host'));
         $portText = trim(self::input($input, 'db_port'));
@@ -166,8 +253,9 @@ final class Installer
             throw new RuntimeException('Enter valid database credentials.');
         }
         if (!self::isValidBaseUrl($baseUrl)) {
-            throw new RuntimeException('Enter a complete site URL using http or https, without a query or fragment.');
+            throw new RuntimeException('Enter an HTTPS site URL (HTTP is allowed only on localhost), without a query or fragment.');
         }
+        $baseUrl = self::withoutPublicBasePath($baseUrl);
         if (preg_match('/^[A-Za-z0-9_.-]{3,32}$/', $adminName) !== 1) {
             throw new RuntimeException('Username must be 3 to 32 letters, numbers, dots, underscores, or hyphens.');
         }
@@ -229,6 +317,10 @@ final class Installer
         ];
 
         self::writeConfig($appConfig);
+        $tokenPath = dirname(__DIR__) . '/.install-token';
+        if (is_file($tokenPath) && !unlink($tokenPath) && is_file($tokenPath)) {
+            throw new RuntimeException('Setup succeeded, but .install-token could not be removed. Delete it manually.');
+        }
         self::$setupNeeded = false;
     }
 
@@ -261,14 +353,79 @@ final class Installer
             return false;
         }
 
+        if (!is_array($parts)) {
+            return false;
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $path = (string) ($parts['path'] ?? '');
+        $decodedPath = rawurldecode($path);
+        $safePath = $path === ''
+            || (str_starts_with($path, '/')
+                && !str_starts_with($path, '//')
+                && !str_contains($decodedPath, '\\')
+                && !in_array('..', explode('/', $decodedPath), true)
+                && !in_array('.', explode('/', $decodedPath), true));
+
         return filter_var($url, FILTER_VALIDATE_URL) !== false
-            && is_array($parts)
-            && in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)
+            && in_array($scheme, ['http', 'https'], true)
             && isset($parts['host'])
             && !isset($parts['user'])
             && !isset($parts['pass'])
             && !isset($parts['query'])
-            && !isset($parts['fragment']);
+            && !isset($parts['fragment'])
+            && $safePath
+            && ($scheme === 'https' || self::isLocalHost($host));
+    }
+
+    private static function withoutPublicBasePath(string $url): string
+    {
+        $path = (string) (parse_url($url, PHP_URL_PATH) ?: '');
+        $normalizedPath = self::withoutPublicDirectory($path);
+        if ($normalizedPath === $path) {
+            return $url;
+        }
+
+        return substr($url, 0, strlen($url) - strlen($path)) . $normalizedPath;
+    }
+
+    private static function readSetupToken(): ?string
+    {
+        $path = dirname(__DIR__) . '/.install-token';
+        if (!is_file($path) || !is_readable($path)) {
+            return null;
+        }
+
+        $token = file_get_contents($path);
+        if ($token === false) {
+            return null;
+        }
+
+        $token = trim($token);
+        return preg_match('/^[a-f0-9]{64}$/i', $token) === 1 ? $token : null;
+    }
+
+    private static function isLocalHost(string $host): bool
+    {
+        $host = strtolower(trim($host));
+        if (preg_match('/^\[([^\]]+)\](?::[0-9]+)?$/', $host, $match) === 1) {
+            $host = $match[1];
+        } elseif (substr_count($host, ':') === 1) {
+            $host = (string) preg_replace('/:[0-9]+$/', '', $host);
+        }
+
+        if ($host === 'localhost' || str_ends_with($host, '.localhost')) {
+            return true;
+        }
+
+        $address = @inet_pton($host);
+        if ($address === false) {
+            return false;
+        }
+
+        return (strlen($address) === 4 && ord($address[0]) === 127)
+            || (strlen($address) === 16 && $address === str_repeat("\0", 15) . "\1");
     }
 
     /**

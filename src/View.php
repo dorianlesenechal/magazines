@@ -93,7 +93,9 @@ final class View
             throw new InvalidArgumentException('Invalid template name.');
         }
 
-        $file = APP_ROOT . '/templates/' . $template . '.php';
+        $viewFile = APP_ROOT . '/views/' . $template . '.php';
+        $templateFile = APP_ROOT . '/templates/' . $template . '.php';
+        $file = is_file($viewFile) ? $viewFile : $templateFile;
         if (!is_file($file)) {
             throw new RuntimeException('Template not found: ' . $template);
         }

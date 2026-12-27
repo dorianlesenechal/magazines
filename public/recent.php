@@ -42,8 +42,7 @@ $row = $stmt->fetch();
 
 $resumeUrl = null;
 if ($row !== false) {
-    $page = max(1, (int) $row['last_page']);
-    $resumeUrl = app_url('/read?issue=' . (int) $row['id'] . '&page=' . $page);
+    $resumeUrl = app_url('/viewer.php?id=' . (int) $row['id']);
 }
 
 return View::render('recent', [

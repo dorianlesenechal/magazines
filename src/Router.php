@@ -52,7 +52,12 @@ final class Router
             return;
         }
 
-        $handler();
+        $response = $handler();
+        if (!is_string($response)) {
+            throw new UnexpectedValueException('Route handlers must return a response string.');
+        }
+
+        echo $response;
     }
 
     private function add(string $method, string $path, callable $handler): void

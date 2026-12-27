@@ -120,11 +120,12 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Publications · Admin</title>
-    <link rel="stylesheet" href="/assets/css/app.css">
+    <title>Publications · LS.eu Newsstand</title>
+    <?php require APP_ROOT . '/templates/theme-head.php'; ?>
 </head>
 <body>
-<main class="container">
+<?php require APP_ROOT . '/templates/site-header.php'; ?>
+<main class="container app-main">
     <h1>Publications</h1>
 
     <?php if ($flash !== null): ?>

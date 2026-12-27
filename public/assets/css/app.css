@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Reader — application stylesheet
+   LS.eu Newsstand — application stylesheet
    Apple HIG-inspired: system colours, grouped surfaces, 44px touch targets.
-   Mobile first: bottom tab bar below 900px, left sidebar at 900px and above.
+   Responsive, mobile-first layout.
    ========================================================================== */
 
 /* ==========================================================================
@@ -48,15 +48,6 @@
   --leading-tight: 1.2;
   --leading-normal: 1.4;
 
-  /* Layout */
-  --sidebar-width: 15rem;   /* 240px */
-  --tabbar-height: 3.5rem;  /* 56px */
-  --touch-target: 2.75rem;  /* 44px minimum */
-
-  /* Stacking */
-  --z-sidebar: 10;
-  --z-tabbar: 20;
-
   /* Motion */
   --duration-fast: 150ms;
   --duration-base: 250ms;
@@ -83,8 +74,7 @@
   --color-destructive: #ff3b30;
   --color-warning: #ff9500;
   --color-focus: #007aff;
-  --color-switch-off: rgba(120, 120, 128, 0.32);
-  --color-chrome: rgba(249, 249, 249, 0.85);
+  --brand-text-color: #000000;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06);
 }
 
@@ -108,8 +98,7 @@
     --color-destructive: #ff453a;
     --color-warning: #ff9f0a;
     --color-focus: #0a84ff;
-    --color-switch-off: rgba(120, 120, 128, 0.32);
-    --color-chrome: rgba(28, 28, 30, 0.85);
+    --brand-text-color: #ffffff;
     --shadow-card: none;
   }
 }
@@ -133,8 +122,7 @@
   --color-destructive: #ff453a;
   --color-warning: #ff9f0a;
   --color-focus: #0a84ff;
-  --color-switch-off: rgba(120, 120, 128, 0.32);
-  --color-chrome: rgba(28, 28, 30, 0.85);
+  --brand-text-color: #ffffff;
   --shadow-card: none;
 }
 
@@ -245,266 +233,137 @@ button {
 }
 
 /* ==========================================================================
-   4. Layout shell
+   4. Brand and layout shell
    ========================================================================== */
 
-/* Mobile: content clears the fixed tab bar and the home-indicator inset */
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) max(var(--space-4), env(safe-area-inset-right))
+    var(--space-3) max(var(--space-4), env(safe-area-inset-left));
+  border-bottom: 1px solid var(--color-separator);
+  background: var(--color-surface);
+}
+
+.site-brand {
+  color: var(--brand-text-color);
+  text-decoration: none;
+}
+
+.site-brand__logo {
+  display: block;
+  width: min(15rem, 45vw);
+}
+
+.site-brand__logo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.theme-control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-label-secondary);
+  font-size: var(--text-footnote);
+  white-space: nowrap;
+}
+
+.theme-control select {
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-separator);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-label);
+}
+
+/* Main content spacing, including the home-indicator inset on mobile. */
 .app-main {
   padding:
     var(--space-4)
     max(var(--space-4), env(safe-area-inset-right))
-    calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-6))
+    max(var(--space-6), env(safe-area-inset-bottom))
     max(var(--space-4), env(safe-area-inset-left));
 }
 
-/* ==========================================================================
-   5. Sidebar (desktop only)
-   ========================================================================== */
-
-.sidebar {
-  display: none;
+.auth {
+  width: min(100% - 2rem, 24rem);
+  margin: var(--space-8) auto;
 }
 
-@media (min-width: 900px) {
-  .sidebar {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    z-index: var(--z-sidebar);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-    width: var(--sidebar-width);
-    padding: var(--space-6) var(--space-3);
-    overflow-y: auto;
-    background: var(--color-chrome);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    backdrop-filter: saturate(180%) blur(20px);
-    border-right: 1px solid var(--color-separator);
-  }
-
-  .app-main {
-    margin-left: var(--sidebar-width);
-    padding: var(--space-8) var(--space-8) var(--space-12);
-  }
+.auth h1 {
+  margin-bottom: var(--space-5);
 }
 
-.sidebar__brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-1) var(--space-3);
+.auth form label {
+  display: block;
+  margin-top: var(--space-4);
+  color: var(--color-label-secondary);
+  font-size: var(--text-subhead);
 }
 
-.sidebar__mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
+.auth input {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-separator);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-label);
+}
+
+.auth button {
+  min-height: 2.75rem;
+  margin-top: var(--space-5);
+  padding: 0 var(--space-4);
+  border: 0;
   border-radius: var(--radius-md);
   background: var(--color-tint);
   color: var(--color-tint-contrast);
-}
-
-.sidebar__title {
-  font-size: var(--text-title-3);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
-}
-
-.sidebar__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sidebar__footer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin-top: auto;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-separator);
-}
-
-.sidebar__footer form {
-  margin: 0;
-}
-
-/* ==========================================================================
-   6. Navigation links (sidebar and shared styling)
-   ========================================================================== */
-
-.nav-link {
-  appearance: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: var(--touch-target);
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-label);
-  font: inherit;
-  font-size: var(--text-subhead);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-tight);
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
-}
-
-@media (hover: hover) {
-  .nav-link:hover {
-    background: var(--color-fill);
-  }
-}
-
-.nav-link[aria-current="page"] {
-  background: var(--color-tint-soft);
-  color: var(--color-tint);
   font-weight: var(--weight-semibold);
 }
 
-/* Theme switch: iOS-style toggle */
-.theme-switch {
-  appearance: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: var(--touch-target);
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-label);
-  font: inherit;
-  font-size: var(--text-subhead);
-  font-weight: var(--weight-medium);
-  text-align: left;
-  cursor: pointer;
+.auth > p {
+  margin-top: var(--space-4);
 }
 
-@media (hover: hover) {
-  .theme-switch:hover {
-    background: var(--color-fill);
-  }
+.auth .error,
+.auth .notice.notice-error {
+  color: var(--color-destructive);
 }
 
-.theme-switch__track {
-  position: relative;
-  flex-shrink: 0;
-  width: 51px;
-  height: 31px;
-  border-radius: var(--radius-full);
-  background: var(--color-switch-off);
-  transition: background-color var(--duration-base) var(--ease-standard);
-}
-
-.theme-switch__thumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 27px;
-  height: 27px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
-  transition: transform var(--duration-base) var(--ease-standard);
-}
-
-.theme-switch[aria-checked="true"] .theme-switch__track {
-  background: var(--color-success);
-}
-
-.theme-switch[aria-checked="true"] .theme-switch__thumb {
-  transform: translateX(20px);
-}
-
-/* ==========================================================================
-   7. Mobile tab bar (below 900px only)
-   ========================================================================== */
-
-.tabbar {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: var(--z-tabbar);
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--color-chrome);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-  border-top: 1px solid var(--color-separator);
-}
-
-.tabbar__list {
-  display: flex;
-  height: var(--tabbar-height);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tabbar__item {
-  display: flex;
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.tabbar__link {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-width: var(--touch-target);
-  min-height: var(--touch-target);
-  padding: var(--space-1) 0;
-  color: var(--color-label-secondary);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
-  line-height: 1;
-  text-decoration: none;
-  -webkit-user-select: none;
-  user-select: none;
-  transition: color var(--duration-fast) var(--ease-standard);
-}
-
-.tabbar__link[aria-current="page"] {
-  color: var(--color-tint);
-}
-
-.tabbar__label {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.auth .notice {
+  color: var(--color-success);
 }
 
 @media (min-width: 900px) {
-  .tabbar {
-    display: none;
+  .app-main {
+    padding: var(--space-8);
+  }
+}
+
+@media (max-width: 420px) {
+  .site-header {
+    gap: var(--space-2);
+  }
+
+  .theme-control {
+    gap: var(--space-1);
+  }
+
+  .theme-control select {
+    padding: 0 var(--space-2);
   }
 }
 
 /* ==========================================================================
-   8. Reduced motion
+   5. Reduced motion
    ========================================================================== */
 
 @media (prefers-reduced-motion: reduce) {

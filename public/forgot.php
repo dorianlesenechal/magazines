@@ -8,6 +8,7 @@ header('Referrer-Policy: no-referrer');
 const FORGOT_MESSAGE = 'If an account matches that email address, a password reset link has been sent.';
 
 $message = null;
+$basePath = rtrim((string) (parse_url(APP_BASE_URL, PHP_URL_PATH) ?: ''), '/');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!Csrf::validate($_POST['_csrf'] ?? null)) {
@@ -31,17 +32,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Forgot password</title>
-    <link rel="stylesheet" href="/assets/css/app.css">
+    <title>Forgot password · LS.eu Newsstand</title>
+    <?php require APP_ROOT . '/templates/theme-head.php'; ?>
 </head>
 <body>
+<?php require APP_ROOT . '/templates/site-header.php'; ?>
 <main class="auth">
     <h1>Forgot password</h1>
 
     <?php if ($message !== null): ?>
         <p class="notice" role="status"><?= htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></p>
     <?php else: ?>
-        <form method="post" action="/forgot" novalidate>
+        <form method="post" action="<?= htmlspecialchars($basePath . '/forgot.php', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" novalidate>
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars(Csrf::token(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
             <label for="email">Email</label>
             <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
@@ -49,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </form>
     <?php endif; ?>
 
-    <p><a href="/login">Back to sign in</a></p>
+    <p><a href="<?= htmlspecialchars($basePath . '/login.php', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">Back to sign in</a></p>
 </main>
 </body>
 </html>

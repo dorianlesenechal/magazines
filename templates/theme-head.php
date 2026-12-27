@@ -1,0 +1,11 @@
+<?php
+$themeBaseUrl = defined('APP_BASE_URL')
+    ? (string) APP_BASE_URL
+    : (function_exists('env')
+        ? (string) env('APP_BASE_URL', '')
+        : (class_exists(Installer::class) ? Installer::suggestedBaseUrl() : ''));
+$siteBasePath = rtrim((string) (parse_url($themeBaseUrl, PHP_URL_PATH) ?: ''), '/');
+$siteAssetPath = $siteBasePath . '/assets';
+?>
+<script src="<?= htmlspecialchars($siteAssetPath . '/js/theme.js', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"></script>
+<link rel="stylesheet" href="<?= htmlspecialchars($siteAssetPath . '/css/app.css', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">

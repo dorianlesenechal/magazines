@@ -41,6 +41,8 @@ if ($id > 0) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!Csrf::verify($_POST['_csrf'] ?? null)) {
         $errors[] = 'Your session has expired. Please try again.';
+    } elseif ($editing === null) {
+        $errors[] = 'Create issues by uploading their PDF files.';
     } else {
         $data = [
             'publication_id' => $_POST['publication_id'] ?? '',
@@ -57,13 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $cover = Images::fromUpload($_FILES['cover']);
             }
 
-            if ($editing !== null) {
-                Issues::update($editing['id'], $data, $cover);
-                $_SESSION['flash'] = 'Issue updated.';
-            } else {
-                Issues::create($data, $cover);
-                $_SESSION['flash'] = 'Issue created.';
-            }
+            Issues::update($editing['id'], $data, $cover);
+            $_SESSION['flash'] = 'Issue updated.';
 
             header('Location: issues.php');
             exit;
@@ -85,12 +82,13 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= e($editing !== null ? 'Edit issue' : 'New issue') ?></title>
-    <link rel="stylesheet" href="/assets/css/app.css">
+    <title><?= e(($editing !== null ? 'Edit issue' : 'Issues') . ' · LS.eu Newsstand') ?></title>
+    <?php require APP_ROOT . '/templates/theme-head.php'; ?>
 </head>
 <body>
-<main class="container">
-    <h1><?= e($editing !== null ? 'Edit issue' : 'New issue') ?></h1>
+<?php require APP_ROOT . '/templates/site-header.php'; ?>
+<main class="container app-main">
+    <h1><?= e($editing !== null ? 'Edit issue' : 'Issues') ?></h1>
 
     <?php if ($flash !== null): ?>
         <p class="flash" role="status"><?= e($flash) ?></p>
@@ -104,6 +102,10 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
         </ul>
     <?php endif; ?>
 
+    <?php if ($editing === null): ?>
+        <p>Issues require a stored PDF. Use the upload workflow to add a PDF and its issue details.</p>
+        <p><a class="button-primary" href="upload.php">Upload PDF issues</a></p>
+    <?php else: ?>
     <form method="post" action="<?= e($formAction) ?>" enctype="multipart/form-data" class="form">
         <input type="hidden" name="_csrf" value="<?= e(Csrf::token()) ?>">
 
@@ -158,6 +160,7 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
             <a href="issues.php">Cancel</a>
         <?php endif; ?>
     </form>
+    <?php endif; ?>
 
     <h2>Issues</h2>
     <div class="table-wrap">

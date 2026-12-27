@@ -163,7 +163,6 @@ $stmt = Db::pdo()->prepare('SELECT id, name FROM publications ORDER BY name');
 $stmt->execute();
 $publications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-$base = rtrim((string) getenv('APP_BASE_URL'), '/');
 $maxMb = (int) (getenv('UPLOAD_MAX_MB') ?: 100);
 ?>
 <!doctype html>
@@ -171,11 +170,12 @@ $maxMb = (int) (getenv('UPLOAD_MAX_MB') ?: 100);
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Upload issues</title>
-    <link rel="stylesheet" href="<?= e($base) ?>/assets/css/app.css">
+    <title>Upload issues · LS.eu Newsstand</title>
+    <?php require APP_ROOT . '/templates/theme-head.php'; ?>
 </head>
 <body data-max-mb="<?= e($maxMb) ?>">
-<main class="page">
+<?php require APP_ROOT . '/templates/site-header.php'; ?>
+<main class="page app-main">
     <h1>Upload issues</h1>
 
     <div id="upload-alert" class="alert" role="alert" <?= $errors === [] ? 'hidden' : '' ?>>
@@ -259,6 +259,6 @@ $maxMb = (int) (getenv('UPLOAD_MAX_MB') ?: 100);
         </form>
     <?php endif; ?>
 </main>
-<script type="module" src="<?= e($base) ?>/assets/js/upload.js"></script>
+<script type="module" src="<?= e($siteBasePath) ?>/assets/js/upload.js"></script>
 </body>
 </html>

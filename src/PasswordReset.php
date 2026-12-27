@@ -64,7 +64,7 @@ final class PasswordReset
         $resetId = (int) $pdo->lastInsertId();
 
         // APP_BASE_URL is defined by src/bootstrap.php (trailing slash already removed).
-        $link = APP_BASE_URL . '/reset?token=' . $rawToken;
+        $link = APP_BASE_URL . '/reset.php?token=' . $rawToken;
 
         $text = "A password reset was requested for your account.\n\n"
             . 'Reset your password (link valid for ' . self::TTL_MINUTES . " minutes, single use):\n"
