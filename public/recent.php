@@ -46,7 +46,7 @@ if ($row !== false) {
 }
 
 return View::render('recent', [
-    'title'     => 'Recent',
+    'title'     => 'Continue',
     'issues'    => $issues,
     'resumeUrl' => $resumeUrl,
 ]);

@@ -46,6 +46,19 @@ Layout::head('Settings');
 ?>
 <h1>Settings</h1>
 
+<section class="settings-section" aria-labelledby="display-heading">
+    <h2 id="display-heading">Display</h2>
+    <p class="settings-help">Choose the appearance used on this device.</p>
+    <div class="field">
+        <label class="field__label" for="theme-preference">Appearance</label>
+        <select class="select" id="theme-preference" data-theme-select>
+            <option value="day">Day</option>
+            <option value="night">Night</option>
+            <option value="system">System</option>
+        </select>
+    </div>
+</section>
+
 <?php if ($flash !== null): ?>
     <div class="alert alert-<?= $h($flash['type']) ?>" role="status"><?= $h($flash['text']) ?></div>
 <?php endif; ?>

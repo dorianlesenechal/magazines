@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Recent: issues ordered by user_issue_state.updated_at (desc) with a Resume action.
+ * Continue: issues ordered by user_issue_state.updated_at (desc) with a Resume action.
  * Expects: $issues (rows also include last_page, updated_at), $resumeUrl (?string).
  * Body only. The app layout wraps this output.
  */
@@ -15,7 +15,7 @@ $formatDate = static fn(string $date): string => (new DateTimeImmutable($date))-
 $formatDateTime = static fn(string $date): string => (new DateTimeImmutable($date))->format('j M Y, H:i');
 ?>
 <section class="page-header">
-    <h1 class="page-title">Recent</h1>
+    <h1 class="page-title">Continue reading</h1>
     <?php if ($resumeUrl !== null): ?>
         <a class="btn btn--primary" href="<?= $e($resumeUrl) ?>">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 4l14 8-14 8z"/></svg>

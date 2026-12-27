@@ -178,6 +178,10 @@ $uriPath = (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: 
 if ($basePath !== '' && str_starts_with($uriPath, $basePath)) {
     $uriPath = substr($uriPath, strlen($basePath)) ?: '/';
 }
+if ($uriPath === '/index.php') {
+    header('Location: ' . app_url('/'), true, 308);
+    exit;
+}
 
 try {
     $router->dispatch($_SERVER['REQUEST_METHOD'] ?? 'GET', $uriPath);

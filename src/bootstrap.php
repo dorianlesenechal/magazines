@@ -299,6 +299,17 @@ if (!is_file($autoloadFile)) {
 
 require_once $autoloadFile;
 
+spl_autoload_register(static function (string $class): void {
+    if (str_contains($class, '\\') || preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $class) !== 1) {
+        return;
+    }
+
+    $file = APP_ROOT . '/src/' . $class . '.php';
+    if (is_file($file)) {
+        require_once $file;
+    }
+});
+
 // ---------------------------------------------------------------------------
 // 5. Storage directories (outside public/, not web-served)
 // ---------------------------------------------------------------------------

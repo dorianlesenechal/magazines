@@ -9,18 +9,99 @@ if ($siteLogoSvg === null) {
     throw new RuntimeException('The site logo could not be prepared.');
 }
 $siteLogoSvg = str_replace('fill:#fff;', 'fill:currentColor;', $siteLogoSvg);
+
+$navUser = class_exists('Auth', false) ? Auth::user() : null;
+$navBasePath = rtrim((string) ($siteBasePath ?? ''), '/');
+$navRequestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$navRequestPath = is_string($navRequestPath) ? $navRequestPath : '/';
+if ($navBasePath !== '' && ($navRequestPath === $navBasePath || str_starts_with($navRequestPath, $navBasePath . '/'))) {
+    $navRequestPath = substr($navRequestPath, strlen($navBasePath)) ?: '/';
+}
+
+$navItems = [
+    [
+        'label' => 'Home',
+        'path' => '/',
+        'matches' => ['/', '/index.php'],
+        'mobile' => true,
+        'icon' => '<path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/>',
+    ],
+    [
+        'label' => 'Continue',
+        'path' => '/recent',
+        'matches' => ['/recent', '/viewer.php'],
+        'mobile' => true,
+        'icon' => '<circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/>',
+    ],
+    [
+        'label' => 'Library',
+        'path' => '/library',
+        'matches' => ['/library'],
+        'mobile' => true,
+        'icon' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+    ],
+];
+
+if (is_array($navUser) && ($navUser['role'] ?? '') === 'admin') {
+    $navItems[] = [
+        'label' => 'Upload',
+        'path' => '/admin/upload.php',
+        'matches' => ['/admin/upload.php'],
+        'mobile' => true,
+        'icon' => '<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16.5v3A1.5 1.5 0 0 1 18.5 21h-13A1.5 1.5 0 0 1 4 19.5v-3"/>',
+    ];
+    $navItems[] = [
+        'label' => 'Publications',
+        'path' => '/admin/publications.php',
+        'matches' => ['/admin/publications.php'],
+        'mobile' => false,
+        'icon' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+    ];
+    $navItems[] = [
+        'label' => 'Issues',
+        'path' => '/admin/issues.php',
+        'matches' => ['/admin/issues.php'],
+        'mobile' => false,
+        'icon' => '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>',
+    ];
+    $navItems[] = [
+        'label' => 'Settings',
+        'path' => '/admin/settings.php',
+        'matches' => ['/admin/settings.php', '/admin/mail.php', '/admin/users.php'],
+        'mobile' => true,
+        'icon' => '<path d="M4 21v-7m0-4V3"/><path d="M12 21v-9m0-4V3"/><path d="M20 21v-5m0-4V3"/><path d="M2 14h4m4-4h4m4 6h4"/>',
+    ];
+}
+
+$navUrl = static fn(string $path): string => $navBasePath . ($path === '/' ? '/' : $path);
+$mobileNavItems = array_values(array_filter(
+    $navItems,
+    static fn(array $item): bool => $item['mobile']
+));
 ?>
 <header class="site-header">
     <a class="site-brand" href="<?= htmlspecialchars($siteHomeUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" aria-label="LS.eu Newsstand home">
         <span class="visually-hidden">LS.eu Newsstand</span>
         <span class="site-brand__logo" aria-hidden="true"><?= $siteLogoSvg ?></span>
     </a>
-    <label class="theme-control">
-        <span>Theme</span>
-        <select data-theme-select aria-label="Theme">
-            <option value="day">Day</option>
-            <option value="night">Night</option>
-            <option value="system">System</option>
-        </select>
-    </label>
 </header>
+
+<?php if ($navUser !== null): ?>
+    <nav class="app-sidebar" aria-label="Main navigation">
+        <?php foreach ($navItems as $item): ?>
+            <a class="app-nav-link" href="<?= htmlspecialchars($navUrl($item['path']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"<?= in_array($navRequestPath, $item['matches'], true) ? ' aria-current="page"' : '' ?>>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><?= $item['icon'] ?></svg>
+                <span><?= htmlspecialchars($item['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
+            </a>
+        <?php endforeach; ?>
+    </nav>
+
+    <nav class="app-tabbar" aria-label="Main navigation">
+        <?php foreach ($mobileNavItems as $item): ?>
+            <a class="app-nav-link" href="<?= htmlspecialchars($navUrl($item['path']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"<?= in_array($navRequestPath, $item['matches'], true) ? ' aria-current="page"' : '' ?>>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><?= $item['icon'] ?></svg>
+                <span><?= htmlspecialchars($item['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
+            </a>
+        <?php endforeach; ?>
+    </nav>
+<?php endif; ?>
