@@ -3,8 +3,8 @@ RewriteEngine On
 
 RewriteRule (^|/)\. - [F,END]
 
-RewriteRule ^public/?$ ./ [R=308,L,NC]
-RewriteRule ^public/(.*)$ $1 [R=308,L,NC]
+RewriteRule ^public/?$ / [R=308,L,NC]
+RewriteRule ^public/(.*)$ /$1 [R=308,L,NC]
 
 RewriteRule ^$ public/index.php [END]
 RewriteCond %{DOCUMENT_ROOT}/public/$1 -f
