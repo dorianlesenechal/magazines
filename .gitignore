@@ -1,0 +1,15 @@
+# Secrets
+.env
+
+# Runtime and private data
+storage/
+uploads/
+
+# Dependencies
+vendor/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
