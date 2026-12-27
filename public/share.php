@@ -51,11 +51,15 @@ $title = (string) $issue['publication_name'] . ' — ' . (string) $issue['issue_
             <button type="button" class="btn btn--secondary" id="share-next" aria-label="Next page" disabled>Next</button>
             <button type="button" class="btn btn--secondary" id="share-zoom-out" aria-label="Zoom out">−</button>
             <button type="button" class="btn btn--secondary" id="share-zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" class="btn btn--secondary" id="share-fit-page" aria-label="Fit page" aria-pressed="false">Fit page</button>
         </div>
     </header>
     <p class="share-reader__error" id="share-error" role="alert" hidden>This shared issue could not be loaded.</p>
     <div class="share-reader__stage">
         <canvas id="share-canvas" aria-label="Shared issue page"></canvas>
+    </div>
+    <div class="share-reader__loading" id="share-loading" role="status" aria-label="Loading issue" hidden>
+        <span class="ios-spinner" aria-hidden="true"><?php for ($spoke = 0; $spoke < 12; $spoke++): ?><i></i><?php endfor; ?></span>
     </div>
 </main>
 <script type="module" src="<?= htmlspecialchars($basePath . '/assets/js/share-viewer.js', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"></script>

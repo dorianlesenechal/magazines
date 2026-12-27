@@ -142,6 +142,9 @@ $endpoint  = $basePath . '/api/reading-state.php';
             <button type="button" class="btn btn--icon" id="btn-fit" aria-label="Fit width" aria-pressed="true">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>
             </button>
+            <button type="button" class="btn btn--icon" id="btn-fit-page" aria-label="Fit page" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+            </button>
 
             <button type="button" class="btn" id="btn-status">
                 <span id="status-label"><?= $status === 'read' ? 'Mark unread' : 'Mark read' ?></span>
@@ -186,6 +189,10 @@ $endpoint  = $basePath . '/api/reading-state.php';
     <div class="viewer__stage" id="stage">
         <canvas id="pdf-canvas" aria-label="<?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?>"></canvas>
         <p class="viewer__error" id="viewer-error" role="alert" hidden></p>
+    </div>
+
+    <div class="viewer__loading" id="viewer-loading" role="status" aria-label="Loading issue" hidden>
+        <span class="ios-spinner" aria-hidden="true"><?php for ($spoke = 0; $spoke < 12; $spoke++): ?><i></i><?php endfor; ?></span>
     </div>
 
 </main>

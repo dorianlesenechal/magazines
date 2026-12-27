@@ -152,21 +152,48 @@ final class Issues
         return true;
     }
 
-    public static function normaliseDate(string $date, string $periodicity): string
+    /**
+     * Parses the date formats the issue forms can produce and returns it as
+     * canonical ISO (Y-m-d), or null when it cannot be understood.
+     *
+     * Date and month inputs normally submit ISO values (YYYY-MM-DD, or
+     * YYYY-MM for month pickers), but browsers without date-input support
+     * degrade them to plain text fields, where D/M/YYYY is common. Those are
+     * accepted rather than rejected, so a date the user did enter is not
+     * lost to a format mismatch.
+     */
+    public static function toIsoDate(string $date): ?string
     {
-        if ($periodicity === 'monthly') {
-            $parsed = DateTimeImmutable::createFromFormat('!Y-m', $date);
-            if ($parsed === false || $parsed->format('Y-m') !== $date) {
-                throw new IssueException('For monthly publications, enter the issue month and year.');
-            }
-            return $date . '-01';
+        $date = trim($date);
+        if ($date === '') {
+            return null;
         }
 
-        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
-        if ($parsed === false || $parsed->format('Y-m-d') !== $date) {
-            throw new IssueException('Please enter a valid issue date.');
+        $formats = [
+            ['!Y-m-d', 'Y-m-d'],
+            ['!Y-m', 'Y-m'],
+            ['!d/m/Y', 'd/m/Y'],
+        ];
+        foreach ($formats as [$parseFormat, $checkFormat]) {
+            $parsed = DateTimeImmutable::createFromFormat($parseFormat, $date);
+            if ($parsed !== false && $parsed->format($checkFormat) === $date) {
+                return $parsed->format('Y-m-d');
+            }
         }
-        return $date;
+
+        return null;
+    }
+
+    public static function normaliseDate(string $date, string $periodicity): string
+    {
+        $iso = self::toIsoDate($date);
+        if ($iso === null) {
+            throw new IssueException($periodicity === 'monthly'
+                ? 'For monthly publications, enter the issue month and year.'
+                : 'Please enter a valid issue date.');
+        }
+
+        return $periodicity === 'monthly' ? substr($iso, 0, 7) . '-01' : $iso;
     }
 
     /**

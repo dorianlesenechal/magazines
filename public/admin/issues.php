@@ -57,13 +57,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($editing === null) {
         $errors[] = 'Create issues by uploading their PDF files.';
     } else {
+        // Monthly issues are edited with month/year selects; irregular ones
+        // with a date input. Both are posted, so resolve the periodicity
+        // server-side and only read the active pair.
+        $postedPublicationId = filter_var($_POST['publication_id'] ?? null, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+        $postedPeriodicity = 'irregular';
+        if ($postedPublicationId !== false) {
+            $periodicityStmt = Db::pdo()->prepare('SELECT periodicity FROM publications WHERE id = ?');
+            $periodicityStmt->execute([$postedPublicationId]);
+            $postedPeriodicity = (string) $periodicityStmt->fetchColumn();
+        }
+
         $data = [
             'publication_id' => $_POST['publication_id'] ?? '',
             'issue_number' => (string) ($_POST['issue_number'] ?? ''),
-            'issue_date' => (string) ($_POST['issue_date'] ?? ''),
+            'issue_date' => is_string($_POST['issue_date'] ?? null) ? $_POST['issue_date'] : '',
             'is_special' => isset($_POST['is_special']),
             'title' => (string) ($_POST['title'] ?? ''),
         ];
+
+        if ($postedPeriodicity === 'monthly') {
+            $month = filter_var($_POST['issue_month'] ?? null, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1, 'max_range' => 12],
+            ]);
+            $year = filter_var($_POST['issue_year'] ?? null, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 2000, 'max_range' => 2100],
+            ]);
+            $data['issue_date'] = ($month !== false && $year !== false)
+                ? sprintf('%04d-%02d-01', $year, $month)
+                : '';
+        }
+
         $values = $data;
 
         try {
@@ -89,10 +115,10 @@ unset($_SESSION['flash']);
 $publications = Db::pdo()->query('SELECT id, name, periodicity FROM publications ORDER BY name')->fetchAll();
 $issues = Issues::all();
 
-// Display mode for the issue list (?view=grid|table). Invalid values fall back to the table.
-$view = $_GET['view'] ?? 'table';
+// Display mode for the issue list (?view=grid|table). Invalid values fall back to the grid.
+$view = $_GET['view'] ?? 'grid';
 if (!is_string($view) || !in_array($view, ['grid', 'table'], true)) {
-    $view = 'table';
+    $view = 'grid';
 }
 $issueDateLabel = static function (array $issue): string {
     return $issue['periodicity'] === 'monthly'
@@ -124,6 +150,16 @@ if ($selectedPublication !== null && (string) $values['issue_date'] !== '') {
     }
 }
 $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'issues.php';
+
+// Month/year selects give monthly issues an unambiguous MM/YYYY editing
+// format (the native month input renders in the browser's own locale).
+$editMonth = substr((string) $values['issue_date'], 5, 2);
+$editYear = substr((string) $values['issue_date'], 0, 4);
+$yearOptions = range((int) date('Y') - 8, (int) date('Y') + 1);
+if (preg_match('/^\d{4}$/', $editYear) && !in_array((int) $editYear, $yearOptions, true)) {
+    $yearOptions[] = (int) $editYear;
+    sort($yearOptions);
+}
 ?>
 <!doctype html>
 <html lang="en">
@@ -178,8 +214,22 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
 
         <label>
             Issue date
-            <input type="<?= $selectedPeriodicity === 'monthly' ? 'month' : 'date' ?>" id="issue-date" name="issue_date" required
-                   value="<?= e($selectedPeriodicity === 'monthly' ? substr((string) $values['issue_date'], 0, 7) : $values['issue_date']) ?>">
+            <span class="issue-date-monthly" id="issue-date-monthly"<?= $selectedPeriodicity === 'monthly' ? '' : ' hidden' ?>>
+                <select id="issue-month" name="issue_month" required aria-label="Month">
+                    <?php for ($monthNumber = 1; $monthNumber <= 12; $monthNumber++): ?>
+                        <?php $monthValue = sprintf('%02d', $monthNumber); ?>
+                        <option value="<?= $monthValue ?>"<?= $editMonth === $monthValue ? ' selected' : '' ?>><?= $monthValue ?></option>
+                    <?php endfor; ?>
+                </select>
+                <span aria-hidden="true">/</span>
+                <select id="issue-year" name="issue_year" required aria-label="Year">
+                    <?php foreach ($yearOptions as $yearOption): ?>
+                        <option value="<?= $yearOption ?>"<?= $editYear === (string) $yearOption ? ' selected' : '' ?>><?= $yearOption ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </span>
+            <input type="date" id="issue-date" name="issue_date" required<?= $selectedPeriodicity === 'monthly' ? ' hidden' : '' ?>
+                   value="<?= e($values['issue_date']) ?>">
         </label>
 
         <label>
@@ -248,14 +298,21 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
                         <?php endif; ?>
                         <div class="admin-row-actions admin-issue-card__actions">
                             <a class="btn btn-primary btn-small" href="../viewer.php?id=<?= $issueId ?>">Read</a>
-                            <a class="btn btn-small btn--secondary" href="issues.php?id=<?= $issueId ?>">Edit</a>
-                            <form method="post" action="issues.php" class="inline"
-                                  onsubmit="return confirm('Delete this issue and its PDF? This cannot be undone.');">
-                                <?= Csrf::field() ?>
-                                <input type="hidden" name="action" value="delete">
-                                <input type="hidden" name="id" value="<?= $issueId ?>">
-                                <button type="submit" class="btn btn-danger btn-small">Delete</button>
-                            </form>
+                            <details class="issue-menu">
+                                <summary class="issue-menu__button" aria-label="Actions for issue <?= $issueId ?>">
+                                    <svg class="issue-menu__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+                                </summary>
+                                <div class="issue-menu__items">
+                                    <a class="issue-menu__item" href="issues.php?id=<?= $issueId ?>">Edit</a>
+                                    <form method="post" action="issues.php"
+                                          onsubmit="return confirm('Delete this issue and its PDF? This cannot be undone.');">
+                                        <?= Csrf::field() ?>
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="id" value="<?= $issueId ?>">
+                                        <button type="submit" class="issue-menu__item issue-menu__item--danger">Delete</button>
+                                    </form>
+                                </div>
+                            </details>
                         </div>
                     </li>
                 <?php endforeach; ?>
@@ -293,14 +350,21 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
                             <td>
                                 <div class="admin-row-actions">
                                     <a class="btn btn-primary btn-small" href="../viewer.php?id=<?= $issueId ?>">Read</a>
-                                    <a class="btn btn-small btn--secondary" href="issues.php?id=<?= $issueId ?>">Edit</a>
-                                    <form method="post" action="issues.php" class="inline"
-                                          onsubmit="return confirm('Delete this issue and its PDF? This cannot be undone.');">
-                                        <?= Csrf::field() ?>
-                                        <input type="hidden" name="action" value="delete">
-                                        <input type="hidden" name="id" value="<?= $issueId ?>">
-                                        <button type="submit" class="btn btn-danger btn-small">Delete</button>
-                                    </form>
+                                    <details class="issue-menu">
+                                        <summary class="issue-menu__button" aria-label="Actions for issue <?= $issueId ?>">
+                                            <svg class="issue-menu__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+                                        </summary>
+                                        <div class="issue-menu__items">
+                                            <a class="issue-menu__item" href="issues.php?id=<?= $issueId ?>">Edit</a>
+                                            <form method="post" action="issues.php"
+                                                  onsubmit="return confirm('Delete this issue and its PDF? This cannot be undone.');">
+                                                <?= Csrf::field() ?>
+                                                <input type="hidden" name="action" value="delete">
+                                                <input type="hidden" name="id" value="<?= $issueId ?>">
+                                                <button type="submit" class="issue-menu__item issue-menu__item--danger">Delete</button>
+                                            </form>
+                                        </div>
+                                    </details>
                                 </div>
                             </td>
                         </tr>
@@ -313,15 +377,38 @@ $formAction = $editing !== null ? 'issues.php?id=' . (int) $editing['id'] : 'iss
 </main>
 <script>
 (() => {
+    // Three-dot issue menus: close on outside click or Escape, and flip the
+    // popup above the button when it would overflow the viewport (table rows
+    // near the bottom, where .table-wrap would otherwise clip it).
+    document.querySelectorAll('.issue-menu').forEach((menu) => {
+        document.addEventListener('click', (event) => {
+            if (menu.open && !menu.contains(event.target)) menu.removeAttribute('open');
+        });
+        menu.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && menu.open) {
+                menu.removeAttribute('open');
+                menu.querySelector('summary')?.focus();
+            }
+        });
+        menu.addEventListener('toggle', () => {
+            if (!menu.open) return;
+            const popup = menu.querySelector('.issue-menu__items');
+            popup.classList.remove('issue-menu__items--above');
+            if (popup.getBoundingClientRect().bottom > window.innerHeight - 8) {
+                popup.classList.add('issue-menu__items--above');
+            }
+        });
+    });
+
     const publication = document.getElementById('issue-publication');
     const date = document.getElementById('issue-date');
-    if (!publication || !date) return;
+    const monthlyFields = document.getElementById('issue-date-monthly');
+    if (!publication || !date || !monthlyFields) return;
     const updateDateInput = () => {
+        // Monthly issues edit with MM/YYYY selects; irregular ones with a date input.
         const monthly = publication.selectedOptions[0]?.dataset.periodicity === 'monthly';
-        const oldValue = date.value;
-        date.type = monthly ? 'month' : 'date';
-        if (monthly && /^\d{4}-\d{2}-\d{2}$/.test(oldValue)) date.value = oldValue.slice(0, 7);
-        if (!monthly && /^\d{4}-\d{2}$/.test(oldValue)) date.value = `${oldValue}-01`;
+        monthlyFields.hidden = !monthly;
+        date.hidden = monthly;
     };
     publication.addEventListener('change', updateDateInput);
 })();

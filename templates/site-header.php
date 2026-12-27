@@ -85,7 +85,7 @@ if (is_array($navUser) && ($navUser['role'] ?? '') === 'admin') {
     $navItems[] = [
         'label' => 'Settings',
         'path' => '/admin/settings.php',
-        'matches' => ['/admin/settings.php', '/admin/mail.php', '/admin/users.php'],
+        'matches' => ['/admin/settings.php', '/admin/users.php'],
         'mobile' => true,
         'icon' => '<path d="M4 21v-7m0-4V3"/><path d="M12 21v-9m0-4V3"/><path d="M20 21v-5m0-4V3"/><path d="M2 14h4m4-4h4m4 6h4"/>',
     ];

@@ -186,12 +186,13 @@ function home_page(): string
     $stmt->execute(['uid' => (int) $user['id']]);
     $continueIssues = array_map('decorate_issue', $stmt->fetchAll());
 
-    // Sample up to four covers so each "new issue" card can borrow its own
-    // average colour (Apple News style); ink flips for readable contrast.
-    // Entries stay index-aligned with the first four issues (null = untinted).
+    // Sample up to ten covers so each "new issue" carousel card can borrow
+    // its own average colour (Apple News style); ink flips for readable
+    // contrast. Entries stay index-aligned with the first ten issues
+    // (null = untinted).
     $heroTints = [];
     $coverStmt = Db::pdo()->prepare('SELECT cover FROM issues WHERE id = ? LIMIT 1');
-    foreach (array_slice($issues, 0, 4) as $issue) {
+    foreach (array_slice($issues, 0, 10) as $issue) {
         $tint = null;
         if (!empty($issue['cover_url'])) {
             $coverStmt->execute([(int) $issue['id']]);

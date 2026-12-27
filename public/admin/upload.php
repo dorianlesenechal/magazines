@@ -11,6 +11,16 @@ function e(mixed $value): string
 }
 
 /**
+ * Safe string cast for $_POST-derived values: anything that is not a string
+ * (for example an injected array) becomes '', instead of triggering a
+ * conversion warning that the error handler would turn into a 500.
+ */
+function postString(mixed $value): string
+{
+    return is_string($value) ? trim($value) : '';
+}
+
+/**
  * Validates and inserts the reviewed rows.
  * Nothing reaches the issues table before this runs.
  *
@@ -44,11 +54,11 @@ function saveReviewed(array $rows): array
         $rowError = null;
 
         $publicationId = filter_var($row['publication_id'] ?? null, FILTER_VALIDATE_INT);
-        $issueNumber = trim((string) ($row['issue_number'] ?? ''));
-        $issueDate = trim((string) ($row['issue_date'] ?? ''));
-        $title = trim((string) ($row['title'] ?? ''));
+        $issueNumber = postString($row['issue_number'] ?? null);
+        $issueDate = postString($row['issue_date'] ?? null);
+        $title = postString($row['title'] ?? null);
         $isSpecial = empty($row['is_special']) ? 0 : 1;
-        $pageRaw = trim((string) ($row['page_count'] ?? ''));
+        $pageRaw = postString($row['page_count'] ?? null);
         $pageCount = $pageRaw === '' ? 0 : filter_var($pageRaw, FILTER_VALIDATE_INT);
 
         $publication = null;
@@ -144,7 +154,12 @@ function saveReviewed(array $rows): array
 function fieldValues(array $pending, string $tempId, array $rowValues): array
 {
     if (isset($rowValues[$tempId])) {
-        return $rowValues[$tempId];
+        $row = $rowValues[$tempId];
+        // Re-render only dates the browser's date input can parse: a value it
+        // would silently drop (for example D/M/YYYY from a degraded input)
+        // becomes its ISO form, or blank when it cannot be understood.
+        $row['issue_date'] = Issues::toIsoDate(postString($row['issue_date'] ?? null)) ?? '';
+        return $row;
     }
 
     $m = $pending['meta'] ?? [];
@@ -167,15 +182,16 @@ $rowValues = [];
 $savedCount = isset($_GET['saved']) ? max(0, (int) $_GET['saved']) : 0;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!Csrf::validate($_POST['csrf_token'] ?? null)) {
+    $csrfToken = $_POST['csrf_token'] ?? null;
+    if (!Csrf::validate(is_string($csrfToken) ? $csrfToken : null)) {
         http_response_code(400);
         exit('Invalid request token. Reload the page and try again.');
     }
 
-    $action = (string) ($_POST['action'] ?? '');
+    $action = postString($_POST['action'] ?? null);
 
     if ($action === 'upload') {
-        $meta = Uploads::parseMeta((string) ($_POST['meta'] ?? '[]'));
+        $meta = Uploads::parseMeta(is_string($_POST['meta'] ?? null) ? $_POST['meta'] : '[]');
         $result = Uploads::store($_FILES['pdfs'] ?? [], $meta);
         $errors = $result['errors'];
     } elseif ($action === 'save') {

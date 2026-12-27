@@ -564,6 +564,16 @@ button {
   font-size: var(--text-title-2);
 }
 
+.settings-mail-test {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-separator);
+}
+
+.settings-mail-test .hint {
+  margin-bottom: var(--space-3);
+}
+
 .share-list {
   display: grid;
   gap: var(--space-4);
@@ -792,12 +802,6 @@ button {
   margin: 0 auto;
 }
 
-.home-heading {
-  min-height: 5rem;
-  margin-bottom: var(--space-8);
-}
-
-.home-heading .page-title,
 .library-heading .page-title {
   font-family: var(--font-serif);
 }
@@ -811,16 +815,21 @@ button {
   text-transform: uppercase;
 }
 
-/* Apple News style "new issue" row: up to four compact cover cards, each
-   tinted with the average colour sampled from its own cover (the home page
-   sets --hero-bg / --hero-ink inline; the fallbacks keep the plain surface
-   look when no colour could be sampled). The 16rem track floor keeps four
-   cards on one row on a 14-inch laptop screen, with room below for the
-   story-row sections. */
+/* Apple News style "new issue" carousel: up to ten cover cards in a
+   horizontal scroll-snap track, each tinted with the average colour sampled
+   from its own cover (the home page sets --hero-bg / --hero-ink inline; the
+   fallbacks keep the plain surface look when no colour could be sampled). */
 .new-issue {
   display: grid;
   gap: var(--space-3);
   margin: 0 0 var(--space-6);
+}
+
+.new-issue__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .new-issue__label {
@@ -830,13 +839,54 @@ button {
   font-weight: var(--weight-semibold);
 }
 
-.new-issue__grid {
+.new-issue__nav {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.new-issue__nav-btn {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border: 1px solid var(--color-separator);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-label);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-standard),
+      opacity var(--duration-fast) var(--ease-standard);
+}
+
+.new-issue__nav-btn:hover:not(:disabled) {
+  background: var(--color-fill);
+}
+
+.new-issue__nav-btn:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.new-issue__grid {
+  display: flex;
   gap: var(--space-4);
   margin: 0;
-  padding: 0;
+  padding: var(--space-1);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--space-1);
   list-style: none;
+  scrollbar-width: none;
+}
+
+.new-issue__grid::-webkit-scrollbar {
+  display: none;
+}
+
+.new-issue__grid > li {
+  flex: 0 0 auto;
+  inline-size: clamp(12rem, 60vw, 16rem);
+  scroll-snap-align: start;
 }
 
 .new-issue__card {
@@ -882,21 +932,11 @@ button {
   font-size: var(--text-footnote);
 }
 
-.new-issue__title {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  color: color-mix(in srgb, currentColor 78%, transparent);
-  font-size: var(--text-subhead);
-  line-height: var(--leading-tight);
-}
-
 .new-issue__card:hover .new-issue__publication {
   text-decoration: underline;
 }
 
-/* Story-row lists ("Continue reading", "Recent issues"), Apple News style. */
+/* Card grids ("Continue reading", "Recent issues"), Apple News style. */
 .home-section {
   margin: 0 0 var(--space-10);
 }
@@ -907,70 +947,6 @@ button {
   font-weight: var(--weight-bold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-.issue-rows {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.issue-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
-  color: var(--color-label);
-}
-
-.issue-row__copy {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  gap: var(--space-1);
-}
-
-.issue-row__title {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-tight);
-}
-
-.issue-row:hover .issue-row__title {
-  text-decoration: underline;
-}
-
-.issue-row__meta {
-  color: var(--color-label-secondary);
-  font-size: var(--text-footnote);
-}
-
-.issue-row__thumb {
-  display: grid;
-  flex: none;
-  width: 3.5rem;
-  overflow: hidden;
-  aspect-ratio: 3 / 4;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  background: var(--color-fill);
-  box-shadow: var(--shadow-card);
-}
-
-.issue-row__thumb img,
-.issue-row__thumb .book-cover-placeholder {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.issue-row__thumb .book-cover-placeholder {
-  padding: var(--space-1);
-  font-size: 0.625rem;
 }
 
 .book-cover-placeholder {
@@ -1610,6 +1586,94 @@ button {
   margin: 0;
 }
 
+/* Three-dot per-issue menu (grid cards and table rows). */
+.issue-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.issue-menu__button {
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border: 1px solid var(--color-separator);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-label);
+  cursor: pointer;
+  list-style: none;
+}
+
+.issue-menu__button::-webkit-details-marker {
+  display: none;
+}
+
+.issue-menu__button:hover {
+  background: var(--color-fill);
+}
+
+.issue-menu__icon {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  fill: currentColor;
+  stroke: none;
+}
+
+.issue-menu__items {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + var(--space-1));
+  z-index: 30;
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 9rem;
+  padding: var(--space-1);
+  border: 1px solid var(--color-separator);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+/* Flipped above the button when it would overflow the viewport. */
+.issue-menu__items--above {
+  top: auto;
+  bottom: calc(100% + var(--space-1));
+}
+
+.issue-menu__item {
+  display: block;
+  inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-label);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.issue-menu__item:hover {
+  background: var(--color-fill);
+}
+
+.issue-menu__item--danger {
+  color: var(--color-destructive);
+}
+
+.issue-menu__item--danger:hover {
+  background: color-mix(in srgb, var(--color-destructive) 10%, transparent);
+}
+
+/* MM/YYYY month/year selects used when editing monthly issues. */
+.issue-date-monthly {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* .btn-small redefines the button surface; keep the filled variant filled. */
 .btn-small.btn-primary {
   background: var(--color-button-bg);
@@ -1710,8 +1774,19 @@ button {
   place-items: center;
   gap: var(--space-3);
   padding: var(--space-6);
+  margin-bottom: var(--space-5);
   color: var(--color-label);
   text-align: center;
+}
+
+/* Keep the review button clearly separated from the upload box. */
+.dropzone-form #file-count {
+  margin: 0 0 var(--space-4);
+}
+
+.dropzone-form #file-count:empty {
+  display: none;
+  margin: 0;
 }
 
 .review-card {
@@ -1729,15 +1804,6 @@ button {
 }
 
 @media (max-width: 600px) {
-  .home-heading {
-    align-items: start;
-  }
-
-  .home-heading .btn {
-    min-height: 2.5rem;
-    padding: 0 var(--space-3);
-  }
-
   .library-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-4) var(--space-3);
@@ -1935,6 +2001,85 @@ button {
   overflow: auto;
   padding: var(--space-4);
   overscroll-behavior: contain;
+}
+
+/* Full-screen iOS-style activity indicator shown while the issue loads. */
+.viewer__loading,
+.share-reader__loading {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.viewer__loading {
+  background: color-mix(in srgb, #1c1c1e 62%, transparent);
+}
+
+/* The share reader follows the site theme, so its scrim is theme-aware. */
+.share-reader__loading {
+  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+}
+
+.share-reader__loading .ios-spinner {
+  color: var(--color-label);
+}
+
+.viewer__loading[hidden],
+.share-reader__loading[hidden] {
+  display: none;
+}
+
+.ios-spinner {
+  position: relative;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  color: #f2f2f7;
+}
+
+.ios-spinner i {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(50% - 0.0625rem);
+  inline-size: 0.125rem;
+  block-size: 0.375rem;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  transform-origin: 50% 200%;
+  animation: ios-spoke-fade 1s linear infinite;
+}
+
+.ios-spinner i:nth-child(1)  { transform: rotate(0deg);   animation-delay: 0s; }
+.ios-spinner i:nth-child(2)  { transform: rotate(30deg);  animation-delay: -0.9167s; }
+.ios-spinner i:nth-child(3)  { transform: rotate(60deg);  animation-delay: -0.8333s; }
+.ios-spinner i:nth-child(4)  { transform: rotate(90deg);  animation-delay: -0.75s; }
+.ios-spinner i:nth-child(5)  { transform: rotate(120deg); animation-delay: -0.6667s; }
+.ios-spinner i:nth-child(6)  { transform: rotate(150deg); animation-delay: -0.5833s; }
+.ios-spinner i:nth-child(7)  { transform: rotate(180deg); animation-delay: -0.5s; }
+.ios-spinner i:nth-child(8)  { transform: rotate(210deg); animation-delay: -0.4167s; }
+.ios-spinner i:nth-child(9)  { transform: rotate(240deg); animation-delay: -0.3333s; }
+.ios-spinner i:nth-child(10) { transform: rotate(270deg); animation-delay: -0.25s; }
+.ios-spinner i:nth-child(11) { transform: rotate(300deg); animation-delay: -0.1667s; }
+.ios-spinner i:nth-child(12) { transform: rotate(330deg); animation-delay: -0.0833s; }
+
+@keyframes ios-spoke-fade {
+  0% {
+    opacity: 0.95;
+  }
+
+  100% {
+    opacity: 0.15;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ios-spinner i {
+    animation: none;
+    opacity: 0.6;
+  }
 }
 
 .viewer__thumbnails {

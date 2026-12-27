@@ -25,6 +25,8 @@ const btnNext = document.getElementById('btn-next');
 const btnZoomIn = document.getElementById('btn-zoom-in');
 const btnZoomOut = document.getElementById('btn-zoom-out');
 const btnFit = document.getElementById('btn-fit');
+const btnFitPage = document.getElementById('btn-fit-page');
+const loadingOverlay = document.getElementById('viewer-loading');
 const btnStatus = document.getElementById('btn-status');
 const statusLabel = document.getElementById('status-label');
 const btnThumbnails = document.getElementById('btn-thumbnails');
@@ -45,7 +47,9 @@ const view = {
     numPages: 0,
     page: 1,
     fitWidth: true,
+    fitPage: false,
     zoom: 1,
+    currentScale: 0,
     renderTask: null,
     rendering: false,
     pendingPage: null,
@@ -111,6 +115,10 @@ function showError(message) {
     errorBox.hidden = false;
 }
 
+function setLoading(visible) {
+    if (loadingOverlay) loadingOverlay.hidden = !visible;
+}
+
 function updateStatusButton() {
     statusLabel.textContent = view.status === 'read' ? 'Mark unread' : 'Mark read';
     btnStatus.setAttribute('aria-pressed', String(view.status === 'read'));
@@ -124,6 +132,7 @@ function updateControls() {
     btnPrev.disabled = view.page <= 1;
     btnNext.disabled = view.page >= total;
     btnFit.setAttribute('aria-pressed', String(view.fitWidth));
+    btnFitPage.setAttribute('aria-pressed', String(view.fitPage));
     thumbnailList.querySelectorAll('.viewer-thumbnail').forEach((thumbnail) => {
         const selected = Number(thumbnail.dataset.page) === view.page;
         thumbnail.classList.toggle('is-current', selected);
@@ -198,6 +207,12 @@ function computeScale(page) {
         const available = Math.max(1, stage.clientWidth - 32);
         return available / base.width;
     }
+    if (view.fitPage) {
+        // Whole page visible: limited by whichever dimension is tighter.
+        const availableWidth = Math.max(1, stage.clientWidth - 32);
+        const availableHeight = Math.max(1, stage.clientHeight - 32);
+        return Math.min(availableWidth / base.width, availableHeight / base.height);
+    }
     return view.zoom;
 }
 
@@ -215,6 +230,7 @@ async function renderPage(pageNumber) {
     try {
         const page = await view.pdf.getPage(pageNumber);
         const scale = computeScale(page);
+        view.currentScale = scale;
         const viewport = page.getViewport({ scale });
         const dpr = window.devicePixelRatio || 1;
 
@@ -262,6 +278,7 @@ function goTo(pageNumber) {
 
 function setZoom(newZoom) {
     view.fitWidth = false;
+    view.fitPage = false;
     view.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, newZoom));
     updateControls();
     renderPage(view.page);
@@ -269,7 +286,8 @@ function setZoom(newZoom) {
 
 function currentEffectiveZoom() {
     if (!view.pdf) return 1;
-    return view.zoom;
+    // Zooming out of a fit mode continues from the scale actually shown.
+    return view.currentScale > 0 ? view.currentScale : view.zoom;
 }
 
 // ---------- Event wiring ----------
@@ -295,6 +313,14 @@ btnZoomOut.addEventListener('click', () => setZoom(currentEffectiveZoom() / ZOOM
 
 btnFit.addEventListener('click', () => {
     view.fitWidth = true;
+    view.fitPage = false;
+    updateControls();
+    renderPage(view.page);
+});
+
+btnFitPage.addEventListener('click', () => {
+    view.fitPage = !view.fitPage;
+    if (view.fitPage) view.fitWidth = false;
     updateControls();
     renderPage(view.page);
 });
@@ -353,7 +379,7 @@ window.addEventListener('resize', () => {
     if (!thumbnailPanel.hidden) {
         thumbnailPanel.style.top = `${document.querySelector('.viewer__toolbar').getBoundingClientRect().bottom}px`;
     }
-    if (!view.fitWidth || !view.pdf) return;
+    if ((!view.fitWidth && !view.fitPage) || !view.pdf) return;
     cancelAnimationFrame(resizeFrame);
     resizeFrame = requestAnimationFrame(() => renderPage(view.page));
 });
@@ -369,6 +395,7 @@ document.addEventListener('visibilitychange', () => {
 
 async function init() {
     updateStatusButton();
+    setLoading(true);
 
     try {
         view.pdf = await pdfjsLib.getDocument({
@@ -377,6 +404,7 @@ async function init() {
             isImageDecoderSupported: false,
         }).promise;
     } catch (err) {
+        setLoading(false);
         showError('The issue could not be loaded.');
         console.error(err);
         return;
@@ -394,6 +422,7 @@ async function init() {
     }
 
     await renderPage(view.page);
+    setLoading(false);
 
     // Resume at the last page; reaching it immediately still marks read via goTo.
     if (view.page === view.numPages && view.status !== 'read' && cfg.lastPage === view.numPages) {

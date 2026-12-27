@@ -18,10 +18,13 @@ const previous = document.getElementById('share-prev');
 const next = document.getElementById('share-next');
 const zoomIn = document.getElementById('share-zoom-in');
 const zoomOut = document.getElementById('share-zoom-out');
+const fitPageButton = document.getElementById('share-fit-page');
+const loadingOverlay = document.getElementById('share-loading');
 
 let pdf;
 let currentPage = 1;
 let zoom = 1;
+let fitPage = false;
 let renderTask;
 let renderVersion = 0;
 
@@ -29,6 +32,20 @@ function updateControls() {
     pageLabel.textContent = String(currentPage);
     previous.disabled = currentPage <= 1;
     next.disabled = !pdf || currentPage >= pdf.numPages;
+}
+
+function setLoading(visible) {
+    if (loadingOverlay) loadingOverlay.hidden = !visible;
+}
+
+function computeScale(baseViewport) {
+    if (fitPage) {
+        // Whole page visible: limited by whichever dimension is tighter.
+        const availableWidth = Math.max(1, stage.clientWidth - 32);
+        const availableHeight = Math.max(1, stage.clientHeight - 32);
+        return Math.min(availableWidth / baseViewport.width, availableHeight / baseViewport.height);
+    }
+    return Math.min((stage.clientWidth - 32) / baseViewport.width, 2) * zoom;
 }
 
 async function render() {
@@ -42,7 +59,7 @@ async function render() {
         const page = await pdf.getPage(currentPage);
         if (version !== renderVersion) return;
         const baseViewport = page.getViewport({ scale: 1 });
-        const scale = Math.min((stage.clientWidth - 32) / baseViewport.width, 2) * zoom;
+        const scale = computeScale(baseViewport);
         const viewport = page.getViewport({ scale: Math.max(scale, 0.1) });
         const pixelRatio = window.devicePixelRatio || 1;
 
@@ -80,14 +97,25 @@ next.addEventListener('click', () => {
     render();
 });
 zoomIn.addEventListener('click', () => {
+    fitPage = false;
+    fitPageButton.setAttribute('aria-pressed', 'false');
     zoom = Math.min(zoom * 1.25, 4);
     render();
 });
 zoomOut.addEventListener('click', () => {
+    fitPage = false;
+    fitPageButton.setAttribute('aria-pressed', 'false');
     zoom = Math.max(zoom / 1.25, 0.25);
     render();
 });
+fitPageButton.addEventListener('click', () => {
+    fitPage = !fitPage;
+    fitPageButton.setAttribute('aria-pressed', String(fitPage));
+    render();
+});
 window.addEventListener('resize', render);
+
+setLoading(true);
 
 try {
     pdf = await pdfjsLib.getDocument({
@@ -98,7 +126,9 @@ try {
     totalLabel.textContent = String(pdf.numPages);
     updateControls();
     await render();
+    setLoading(false);
 } catch (reason) {
+    setLoading(false);
     error.hidden = false;
     console.error(reason);
 }
