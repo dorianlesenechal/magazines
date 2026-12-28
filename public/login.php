@@ -17,16 +17,16 @@ if (Auth::user() !== null) {
 }
 
 $error = null;
-$email = '';
+$identifier = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!Csrf::validate()) {
         $error = 'Your form has expired. Please try again.';
     } else {
-        $email = trim((string)($_POST['email'] ?? ''));
+        $identifier = trim((string)($_POST['identifier'] ?? ''));
         $password = (string)($_POST['password'] ?? '');
 
-        $result = Auth::attempt($email, $password);
+        $result = Auth::attempt($identifier, $password);
 
         if ($result === Auth::RESULT_OK) {
             header('Location: ./');
@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $error = $result === Auth::RESULT_LIMITED
             ? 'Too many failed attempts. Please try again in 15 minutes.'
-            : 'Invalid email or password.';
+            : 'Invalid email, username or password.';
     }
 }
 
@@ -66,8 +66,8 @@ $registrationOpen = Auth::registrationEnabled();
 <form method="post" action="login.php">
     <?= Csrf::field() ?>
     <label>
-        Email
-        <input type="email" name="email" value="<?= $h($email) ?>" required autocomplete="email">
+        Email or username
+        <input type="text" name="identifier" value="<?= $h($identifier) ?>" required autocomplete="username">
     </label>
     <label>
         Password
@@ -75,6 +75,8 @@ $registrationOpen = Auth::registrationEnabled();
     </label>
     <button type="submit">Sign in</button>
 </form>
+
+<p><a href="forgot.php">Forgot your password?</a></p>
 
 <?php if ($registrationOpen): ?>
     <p><a href="register.php">Create an account</a></p>

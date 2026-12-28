@@ -32,14 +32,19 @@ abstract class DatabaseTestCase extends TestCase
         parent::tearDown();
     }
 
-    protected function createUser(string $email, string $password = 'TestPassword123!'): int
+    /**
+     * Creates a user. The generated username is returned through $username
+     * when a variable is passed, so tests can sign in with it.
+     */
+    protected function createUser(string $email, string $password = 'TestPassword123!', ?string &$username = null): int
     {
         $this->emails[] = $email;
+        $username = 'test_' . bin2hex(random_bytes(6));
         $stmt = $this->pdo->prepare(
             "INSERT INTO users (username, email, password_hash, role) VALUES (?, ?, ?, 'user')"
         );
         $stmt->execute([
-            'test_' . bin2hex(random_bytes(6)),
+            $username,
             $email,
             password_hash($password, PASSWORD_DEFAULT),
         ]);

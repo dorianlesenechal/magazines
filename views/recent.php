@@ -16,7 +16,7 @@ $formatDateTime = static fn(string $date): string => (new DateTimeImmutable($dat
 <section class="page-header">
     <h1 class="page-title">Continue reading</h1>
     <?php if ($resumeUrl !== null): ?>
-        <a class="btn btn--primary" href="<?= $e($resumeUrl) ?>">
+        <a class="btn btn-primary" href="<?= $e($resumeUrl) ?>">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 4l14 8-14 8z"/></svg>
             Resume
         </a>

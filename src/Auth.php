@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Authentication: sessions, login, logout, per-email rate limiting,
+ * Authentication: sessions, login, logout, per-account rate limiting,
  * registration and role checks.
  *
  * Rate limiting is stored in the database (not the session, because a
@@ -140,31 +140,45 @@ final class Auth
     }
 
     /**
-     * Attempts a login. Returns RESULT_OK, RESULT_LIMITED or RESULT_FAILED.
-     * Unknown emails go through the same rate limit and a dummy password_verify,
-     * so neither the response nor the timing reveals whether an account exists.
+     * Attempts a login with an email address or a username. Returns
+     * RESULT_OK, RESULT_LIMITED or RESULT_FAILED.
+     * Unknown identifiers go through the same rate limit and a dummy
+     * password_verify, so neither the response nor the timing reveals
+     * whether an account exists. Rate limiting is keyed on the resolved
+     * account's email address, so attempts made with either identifier
+     * share a single budget; unknown identifiers are keyed on the
+     * submitted value.
      */
-    public static function attempt(string $email, string $password): string
+    public static function attempt(string $identifier, string $password): string
     {
-        $email = self::normaliseEmail($email);
-
-        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || $password === '') {
+        $identifier = trim($identifier);
+        // Longer than the email column can never match an account or be recorded.
+        if ($identifier === '' || strlen($identifier) > 254 || $password === '') {
             return self::RESULT_FAILED;
         }
 
-        if (self::isRateLimited($email)) {
+        // Usernames cannot contain '@' and stored emails always do, so a single
+        // lookup cannot match an identifier against the wrong column. The
+        // collation is case-insensitive, as usernames and emails are matched at
+        // registration time.
+        $email = self::normaliseEmail($identifier);
+        $stmt = Db::pdo()->prepare(
+            'SELECT id, email, password_hash FROM users WHERE email = ? OR username = ? LIMIT 1'
+        );
+        $stmt->execute([$email, $identifier]);
+        $row = $stmt->fetch();
+
+        $rateKey = $row !== false ? (string) $row['email'] : $email;
+
+        if (self::isRateLimited($rateKey)) {
             return self::RESULT_LIMITED;
         }
-
-        $stmt = Db::pdo()->prepare('SELECT id, password_hash FROM users WHERE email = ? LIMIT 1');
-        $stmt->execute([$email]);
-        $row = $stmt->fetch();
 
         $hash = $row !== false ? (string)$row['password_hash'] : self::dummyHash();
         $valid = password_verify($password, $hash);
 
         if ($row === false || !$valid) {
-            self::recordFailure($email);
+            self::recordFailure($rateKey);
             return self::RESULT_FAILED;
         }
 
@@ -173,7 +187,7 @@ final class Auth
             $upd->execute([password_hash($password, PASSWORD_DEFAULT), (int)$row['id']]);
         }
 
-        self::clearFailures($email);
+        self::clearFailures($rateKey);
         self::signIn((int)$row['id']);
 
         return self::RESULT_OK;

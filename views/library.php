@@ -74,7 +74,7 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
     </div>
 
     <div class="filters__actions">
-        <button class="btn btn--primary" type="submit">Apply</button>
+        <button class="btn btn-primary" type="submit">Apply</button>
         <?php if ($hasFilters): ?>
             <a class="btn btn--ghost" href="?">Clear</a>
         <?php endif; ?>

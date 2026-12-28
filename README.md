@@ -22,7 +22,7 @@ Personal-use PDF newspaper and magazine reader.
 2. SSH into the website root directory. It must be empty for the clone command:
 
    ```sh
-   git clone --branch main https://github.com/dorianlesenechal/magazines.git .
+   git clone --branch v.1.4 https://github.com/dorianlesenechal/magazines.git .
    composer install --no-dev --optimize-autoloader --no-interaction
    ```
 3. Before opening setup, create the required one-time installer token in the

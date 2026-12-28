@@ -1,19 +1,5 @@
 <?php
 $siteHomeUrl = $siteBasePath . '/';
-$siteLogoSvg = file_get_contents(APP_ROOT . '/public/assets/images/lseu_newsstand.svg');
-if ($siteLogoSvg === false) {
-    throw new RuntimeException('The site logo could not be read.');
-}
-$siteLogoSvg = preg_replace('/\A<\?xml[^>]*\?>\s*<!DOCTYPE[^>]*>\s*/', '', $siteLogoSvg);
-if ($siteLogoSvg === null) {
-    throw new RuntimeException('The site logo could not be prepared.');
-}
-$siteLogoSvg = str_replace('fill:#fff;', 'fill:currentColor;', $siteLogoSvg);
-$siteLogoSvg = str_replace(
-    ["'STAMPA-Regular', 'STAMPA'", "'Novela-DisplayRegular', 'Novela'"],
-    'var(--font-sans)',
-    $siteLogoSvg
-);
 
 $navUser = class_exists('Auth', false) ? Auth::user() : null;
 $navBasePath = rtrim((string) ($siteBasePath ?? ''), '/');
@@ -77,6 +63,7 @@ $navItems[] = [
     'path' => '/settings.php',
     'matches' => ['/settings.php'],
     'mobile' => true,
+    'bottom' => true,
     'icon' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
 ];
 
@@ -100,13 +87,24 @@ $mobileNavItems = array_values(array_filter(
 <header class="site-header">
     <a class="site-brand" href="<?= htmlspecialchars($siteHomeUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" aria-label="LS.eu Newsstand home">
         <span class="visually-hidden">LS.eu Newsstand</span>
-        <span class="site-brand__logo" aria-hidden="true"><?= $siteLogoSvg ?></span>
+        <span class="site-brand__logo" aria-hidden="true">
+            <?php // Day and night files are served as-is; app.css shows the one matching the active theme. ?>
+            <img class="site-brand__logo-img site-brand__logo-img--day"
+                 src="<?= htmlspecialchars($siteAssetPath . '/images/lseu_newsstand_day.svg', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
+                 alt="" width="240" height="56">
+            <img class="site-brand__logo-img site-brand__logo-img--night"
+                 src="<?= htmlspecialchars($siteAssetPath . '/images/lseu_newsstand_night.svg', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
+                 alt="" width="240" height="56">
+        </span>
     </a>
 </header>
 
 <?php if ($navUser !== null): ?>
     <nav class="app-sidebar" aria-label="Main navigation">
         <?php foreach ($navItems as $item): ?>
+            <?php if (!empty($item['bottom'])) {
+                continue;
+            } ?>
             <?php
             $itemIsCurrent = in_array($navRequestPath, $item['matches'], true);
             $children = $item['children'] ?? [];
@@ -134,13 +132,25 @@ $mobileNavItems = array_values(array_filter(
             </div>
         <?php endforeach; ?>
 
-        <form class="app-nav-logout" method="post" action="<?= htmlspecialchars($navUrl('/logout.php'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
-            <?= Csrf::field() ?>
-            <button type="submit" class="app-nav-link app-nav-logout__button">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
-                <span>Log out</span>
-            </button>
-        </form>
+        <div class="app-nav-bottom">
+            <?php foreach ($navItems as $item): ?>
+                <?php if (empty($item['bottom'])) {
+                    continue;
+                } ?>
+                <a class="app-nav-link" href="<?= htmlspecialchars($navUrl($item['path']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"<?= in_array($navRequestPath, $item['matches'], true) ? ' aria-current="page"' : '' ?>>
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><?= $item['icon'] ?></svg>
+                    <span><?= htmlspecialchars($item['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
+                </a>
+            <?php endforeach; ?>
+
+            <form class="app-nav-logout" method="post" action="<?= htmlspecialchars($navUrl('/logout.php'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                <?= Csrf::field() ?>
+                <button type="submit" class="app-nav-link app-nav-logout__button">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+                    <span>Log out</span>
+                </button>
+            </form>
+        </div>
     </nav>
 
     <nav class="app-tabbar" aria-label="Main navigation">
