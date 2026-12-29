@@ -22,9 +22,17 @@ Personal-use PDF newspaper and magazine reader.
 2. SSH into the website root directory. It must be empty for the clone command:
 
    ```sh
-   git clone --branch v.1.5 https://github.com/dorianlesenechal/magazines.git .
+   # Clone the tag of the latest published release (GitHub's "latest release",
+   # the same source of truth the in-app updater uses).
+   git clone --branch "$(curl -fsSL https://api.github.com/repos/dorianlesenechal/magazines/releases/latest \
+     | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p')" \
+     https://github.com/dorianlesenechal/magazines.git .
    composer install --no-dev --optimize-autoloader --no-interaction
    ```
+
+   If the API call fails (for example a rate limit), the clone reports an
+   invalid branch name; re-run it, or clone an explicit release tag from
+   https://github.com/dorianlesenechal/magazines/releases instead.
 3. Before opening setup, create the required one-time installer token in the
    website root directory:
 
