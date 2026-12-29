@@ -193,6 +193,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['flash'] = ['type' => 'success', 'text' => 'Share link validity extended.'];
             header('Location: settings.php');
             exit;
+        } elseif ($action === 'save_display') {
+            $_SESSION['flash'] = ['type' => 'success', 'text' => 'Display settings saved.'];
+            header('Location: settings.php');
+            exit;
         } elseif ($action !== 'save') {
             throw new RuntimeException('Unknown settings action.');
         } else {
@@ -294,6 +298,11 @@ Layout::head('Settings');
         </select>
         <p class="hint">Magazine view shows two pages side by side; the first and last pages are always shown alone.</p>
     </div>
+    <form method="post" action="settings.php">
+        <?= Csrf::field() ?>
+        <input type="hidden" name="action" value="save_display">
+        <button type="submit" class="btn btn-primary">Save settings</button>
+    </form>
 </section>
 
 <section class="settings-section" aria-labelledby="share-links-heading">
@@ -356,6 +365,15 @@ Layout::head('Settings');
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
+</section>
+
+<section class="settings-section settings-mobile-logout" aria-labelledby="logout-heading">
+    <h2 id="logout-heading">Account</h2>
+    <p class="settings-help">Sign out of your account on this device.</p>
+    <form method="post" action="logout.php">
+        <?= Csrf::field() ?>
+        <button type="submit" class="btn btn-danger">Log out</button>
+    </form>
 </section>
 <?php else: ?><section class="settings-section" aria-labelledby="mail-heading">
     <h2 id="mail-heading">Email (SMTP)</h2>

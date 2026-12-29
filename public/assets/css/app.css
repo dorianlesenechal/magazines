@@ -558,7 +558,7 @@ button {
 }
 
 .card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-2px) scale(1.02);
 }
 
 .card__cover {
@@ -868,7 +868,7 @@ button {
     display: flex;
     align-items: center;
     justify-content: center;
-    align-self: center;
+    align-self: flex-start;
     width: 2.5rem;
     height: 2.5rem;
     margin-bottom: var(--space-2);
@@ -928,6 +928,18 @@ button {
 
   html[data-sidebar="collapsed"] .app-nav-logout__button {
     justify-content: center;
+  }
+}
+
+/* Mobile-only logout section in settings: hidden on desktop where the
+   sidebar carries the logout button. */
+.settings-mobile-logout {
+  display: block;
+}
+
+@media (min-width: 900px) {
+  .settings-mobile-logout {
+    display: none;
   }
 }
 
@@ -1094,6 +1106,14 @@ button {
   place-items: center;
   border-radius: var(--radius-md);
   background: var(--color-fill);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15), 0 8px 24px rgba(0, 0, 0, 0.1);
+  transition: transform var(--duration-base) var(--ease-standard),
+      box-shadow var(--duration-base) var(--ease-standard);
+}
+
+.new-issue__card:hover .new-issue__cover {
+  transform: scale(1.04);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2), 0 12px 32px rgba(0, 0, 0, 0.14);
 }
 
 .new-issue__cover img,
@@ -1233,12 +1253,13 @@ button {
   overflow: hidden;
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
-  box-shadow: var(--shadow-card);
-  transition: transform var(--duration-fast) var(--ease-standard);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12), 0 6px 20px rgba(0, 0, 0, 0.08);
+  transition: transform var(--duration-base) var(--ease-standard),
+      box-shadow var(--duration-base) var(--ease-standard);
 }
 
 .library-book:hover .library-book__cover {
-  transform: translateY(-2px);
+  transform: translateY(-2px) scale(1.03);
 }
 
 .library-book__cover img {

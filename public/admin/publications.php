@@ -167,7 +167,6 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                         <th scope="col">Name</th>
                         <th scope="col">Periodicity</th>
                         <th scope="col">Flags</th>
-                        <th scope="col">Website</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -198,13 +197,6 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                                             <span class="pub-tag pub-tag--out-of-print">Out of print</span>
                                         <?php endif; ?>
                                     </div>
-                                <?php else: ?>
-                                    –
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <?php if (!empty($pub['website'])): ?>
-                                    <a href="<?= e($pub['website']) ?>" rel="noopener noreferrer" target="_blank"><?= e($pub['website']) ?></a>
                                 <?php else: ?>
                                     –
                                 <?php endif; ?>
@@ -242,11 +234,6 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                                     <span class="pub-tag pub-tag--out-of-print">Out of print</span>
                                 <?php endif; ?>
                             </p>
-                        <?php endif; ?>
-                        <?php if (!empty($pub['website'])): ?>
-                            <a class="publication-card__website" href="<?= e($pub['website']) ?>" rel="noopener noreferrer" target="_blank">
-                                <?= e($pub['website']) ?>
-                            </a>
                         <?php endif; ?>
                     </li>
                 <?php endforeach; ?>

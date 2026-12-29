@@ -200,13 +200,22 @@ function home_page(): string
             $coverBytes = $coverStmt->fetchColumn();
             if (is_string($coverBytes) && $coverBytes !== '') {
                 $halves = Images::averageColorPair($coverBytes);
+                $overall = Images::averageColor($coverBytes);
                 if ($halves !== null) {
                     [$top, $bottom] = $halves;
-                    $luminance = (0.2126 * (($top[0] + $bottom[0]) / 2)
-                        + 0.7152 * (($top[1] + $bottom[1]) / 2)
-                        + 0.0722 * (($top[2] + $bottom[2]) / 2)) / 255;
+                    // Use the overall average as a middle stop for a richer,
+                    // blur-like gradient that better mirrors the cover tones.
+                    $mid = $overall ?? [
+                        (int) round(($top[0] + $bottom[0]) / 2),
+                        (int) round(($top[1] + $bottom[1]) / 2),
+                        (int) round(($top[2] + $bottom[2]) / 2),
+                    ];
+                    $luminance = (0.2126 * $mid[0]
+                        + 0.7152 * $mid[1]
+                        + 0.0722 * $mid[2]) / 255;
                     $tint = [
                         'background' => 'linear-gradient(165deg, rgb(' . $top[0] . ', ' . $top[1] . ', ' . $top[2] . ') 0%, rgb('
+                            . $mid[0] . ', ' . $mid[1] . ', ' . $mid[2] . ') 50%, rgb('
                             . $bottom[0] . ', ' . $bottom[1] . ', ' . $bottom[2] . ') 100%)',
                         'ink' => $luminance > 0.55 ? 'dark' : 'light',
                     ];
