@@ -27,21 +27,26 @@ $browseableIssues = array_values(array_filter(
     $issues,
     static fn(array $issue): bool => $issue['status'] !== 'in_progress'
 ));
-// Up to ten cards fill the "new issue" carousel; the rest become card grids.
-$newIssues = array_slice($browseableIssues, 0, 10);
-$recentIssues = array_slice($browseableIssues, 10);
+// Product rule: an issue stays in the "New issues" carousel for 15 days
+// after its publication date, and drops out earlier as soon as the reader
+// starts it (it moves to "Continue reading") or finishes it — a read issue
+// belongs to the library, not to the front page. Up to ten qualifying cards
+// fill the carousel; every other browseable issue becomes a card in the
+// recent-issues grid below, so nothing is lost when an issue ages out.
+$newIssueCutoff = strtotime('-15 days');
+$isIssueNew = static fn(array $issue): bool => $issue['status'] === 'unread'
+    && strtotime((string) $issue['issue_date']) >= $newIssueCutoff;
+$newIssues = array_slice(array_values(array_filter($browseableIssues, $isIssueNew)), 0, 10);
+$newIssueIds = array_flip(array_column($newIssues, 'id'));
+$recentIssues = array_values(array_filter(
+    $browseableIssues,
+    static fn(array $issue): bool => !isset($newIssueIds[$issue['id']])
+));
 $heroTints = $heroTints ?? [];
 
-// The row reads as "new issue(s)" while the newest cover is fresh; otherwise
-// "latest issue(s)". The label is plural whenever the row holds more than
-// one issue.
-$newIssueLabel = count($newIssues) > 1 ? 'Latest issues' : 'Latest issue';
-if ($newIssues !== []) {
-    $newestTimestamp = strtotime((string) $newIssues[0]['issue_date']);
-    if ($newestTimestamp !== false && $newestTimestamp >= strtotime('-45 days')) {
-        $newIssueLabel = count($newIssues) > 1 ? 'New issues' : 'New issue';
-    }
-}
+// The carousel only ever holds qualifying issues, so the label is simply
+// "new issue(s)" — plural whenever the row holds more than one.
+$newIssueLabel = count($newIssues) > 1 ? 'New issues' : 'New issue';
 
 $baseUrl = defined('APP_BASE_URL')
     ? (string) APP_BASE_URL
@@ -107,6 +112,7 @@ $carouselHead = static function (string $headingId, string $label) use ($e): str
             <p>No issues yet.</p>
         </div>
     <?php else: ?>
+        <?php if ($newIssues !== []): ?>
         <section class="new-issue" data-issue-carousel aria-labelledby="new-issue-heading">
             <div class="new-issue__head">
                 <h2 class="page-title" id="new-issue-heading"><?= $e($newIssueLabel) ?></h2>
@@ -134,6 +140,7 @@ $carouselHead = static function (string $headingId, string $label) use ($e): str
                 <?php endforeach; ?>
             </ul>
         </section>
+        <?php endif; ?>
 
         <?php if ($continueReading !== []): ?>
             <section class="new-issue new-issue--continue" data-issue-carousel aria-labelledby="continue-heading">

@@ -33,3 +33,55 @@ createReader({
     startPage: 1,
     loadErrorMessage: 'This shared issue could not be loaded.',
 });
+
+// ---------- Display menu (mobile) ----------
+// On narrow screens the zoom and fit controls collapse into the gear-triggered
+// display menu: the real buttons move into it (so reader-core's listeners keep
+// working and no ids are duplicated) and return to the controls row — after
+// the thumbnails button, in their original order — when the viewport widens
+// again. The shared reader has no overflow menu, so this is its only
+// toolbar-relocation behaviour.
+const display = document.getElementById('viewer-display');
+const displayMenu = document.getElementById('viewer-display-menu');
+const displayButtons = [
+    document.getElementById('btn-zoom-out'),
+    document.getElementById('btn-zoom-in'),
+    document.getElementById('btn-fit'),
+    document.getElementById('btn-fit-page'),
+];
+
+function setDisplayGrouped(grouped) {
+    if (grouped === !display.hidden) return;
+    if (grouped) {
+        displayMenu.append(...displayButtons);
+        display.hidden = false;
+    } else {
+        display.open = false;
+        let anchor = document.getElementById('btn-thumbnails');
+        for (const button of displayButtons) {
+            anchor.after(button);
+            anchor = button;
+        }
+        display.hidden = true;
+    }
+}
+
+const mobileQuery = window.matchMedia('(max-width: 720px)');
+const syncDisplay = () => setDisplayGrouped(mobileQuery.matches);
+mobileQuery.addEventListener('change', syncDisplay);
+syncDisplay();
+
+// Keep the menu out of the way: close it after an action, on outside clicks
+// and on Escape (same pattern as the logged-in reader's overflow menu).
+for (const button of displayButtons) {
+    button.addEventListener('click', () => { display.open = false; });
+}
+document.addEventListener('click', (event) => {
+    if (display.open && !display.contains(event.target)) display.open = false;
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && display.open) {
+        display.open = false;
+        display.querySelector('summary')?.focus();
+    }
+});
