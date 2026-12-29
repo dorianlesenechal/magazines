@@ -133,12 +133,15 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
 <body>
 <?php require APP_ROOT . '/templates/site-header.php'; ?>
 <main class="container app-main admin-page">
-    <div class="admin-title-row">
-        <h1>Publications</h1>
+    <section class="page-header">
+        <div>
+            <p class="eyebrow">Admin</p>
+            <h1 class="page-title">Publications</h1>
+        </div>
         <a class="btn btn--icon" href="?action=new" aria-label="Add publication" title="Add publication">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </a>
-    </div>
+    </section>
 
     <?php if ($flash !== null): ?>
         <p class="flash flash-<?= e($flash['type']) ?>" role="status"><?= e($flash['message']) ?></p>

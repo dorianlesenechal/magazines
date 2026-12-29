@@ -27,26 +27,27 @@ $browseableIssues = array_values(array_filter(
     $issues,
     static fn(array $issue): bool => $issue['status'] !== 'in_progress'
 ));
-// Product rule: an issue stays in the "New issues" carousel for 15 days
-// after its publication date, and drops out earlier as soon as the reader
-// starts it (it moves to "Continue reading") or finishes it — a read issue
-// belongs to the library, not to the front page. Up to ten qualifying cards
-// fill the carousel; every other browseable issue becomes a card in the
-// recent-issues grid below, so nothing is lost when an issue ages out.
-$newIssueCutoff = strtotime('-15 days');
-$isIssueNew = static fn(array $issue): bool => $issue['status'] === 'unread'
-    && strtotime((string) $issue['issue_date']) >= $newIssueCutoff;
-$newIssues = array_slice(array_values(array_filter($browseableIssues, $isIssueNew)), 0, 10);
-$newIssueIds = array_flip(array_column($newIssues, 'id'));
-$recentIssues = array_values(array_filter(
-    $browseableIssues,
-    static fn(array $issue): bool => !isset($newIssueIds[$issue['id']])
-));
+// Up to ten cards fill the "new issue" carousel; the rest become card grids.
+$newIssues = array_slice($browseableIssues, 0, 10);
+$recentIssues = array_slice($browseableIssues, 10);
 $heroTints = $heroTints ?? [];
 
-// The carousel only ever holds qualifying issues, so the label is simply
-// "new issue(s)" — plural whenever the row holds more than one.
-$newIssueLabel = count($newIssues) > 1 ? 'New issues' : 'New issue';
+// The row reads as "new issue(s)" while its newest issue is still within
+// 15 days of its publication date and unread; otherwise "latest issue(s)".
+// The label is plural whenever the row holds more than one issue.
+$newIssueLabel = count($newIssues) > 1 ? 'Latest issues' : 'Latest issue';
+if ($newIssues !== []) {
+    $newest = $newIssues[0];
+    $newestTimestamp = strtotime((string) $newest['issue_date']);
+    // Date-accurate cutoff (midnight, 15 days back) so an issue published
+    // exactly 15 days ago still counts as new for that whole day.
+    $cutoff = strtotime('-15 days', strtotime('today'));
+    if ($newest['status'] === 'unread'
+        && $newestTimestamp !== false
+        && $newestTimestamp >= $cutoff) {
+        $newIssueLabel = count($newIssues) > 1 ? 'New issues' : 'New issue';
+    }
+}
 
 $baseUrl = defined('APP_BASE_URL')
     ? (string) APP_BASE_URL
@@ -99,7 +100,7 @@ $carouselHead = static function (string $headingId, string $label) use ($e): str
         . '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>'
         . '</button>'
         . '<button type="button" class="new-issue__nav-btn" data-carousel-next aria-label="Next issues">'
-        . '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6 6-6"/></svg>'
+        . '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6 6 6"/></svg>'
         . '</button>'
         . '</div>'
         . '</div>';
@@ -112,7 +113,6 @@ $carouselHead = static function (string $headingId, string $label) use ($e): str
             <p>No issues yet.</p>
         </div>
     <?php else: ?>
-        <?php if ($newIssues !== []): ?>
         <section class="new-issue" data-issue-carousel aria-labelledby="new-issue-heading">
             <div class="new-issue__head">
                 <h2 class="page-title" id="new-issue-heading"><?= $e($newIssueLabel) ?></h2>
@@ -121,7 +121,7 @@ $carouselHead = static function (string $headingId, string $label) use ($e): str
                         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
                     </button>
                     <button type="button" class="new-issue__nav-btn" data-carousel-next aria-label="Next issues">
-                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6 6 6"/></svg>
                     </button>
                 </div>
             </div>
@@ -140,7 +140,6 @@ $carouselHead = static function (string $headingId, string $label) use ($e): str
                 <?php endforeach; ?>
             </ul>
         </section>
-        <?php endif; ?>
 
         <?php if ($continueReading !== []): ?>
             <section class="new-issue new-issue--continue" data-issue-carousel aria-labelledby="continue-heading">

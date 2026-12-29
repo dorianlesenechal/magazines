@@ -16,7 +16,6 @@ final class ViewTest extends TestCase
     public function testHomeSeparatesActiveReadingFromNewIssues(): void
     {
         $continueIssue = [
-            'id' => 42,
             'status' => 'in_progress',
             'cover_url' => null,
             'publication_name' => 'Monthly Review',
@@ -28,7 +27,6 @@ final class ViewTest extends TestCase
         ];
         $makeIssue = static function (int $id, string $title, string $date, string $dateLabel): array {
             return [
-                'id' => $id,
                 'status' => 'unread',
                 'cover_url' => null,
                 'publication_name' => 'Monthly Review',
@@ -39,9 +37,8 @@ final class ViewTest extends TestCase
                 'detail_url' => '/viewer.php?id=' . $id,
             ];
         };
-        // Fresh unread covers keep the "New issues" label deterministic; ten
-        // fill the card carousel and the stale eleventh drops to the
-        // "Recent issues" grid.
+        // Fresh covers keep the "New issues" label deterministic; ten fill the
+        // card carousel and the eleventh drops to the "Recent issues" rows.
         $fresh = date('Y-m-d', time() - 86400);
         $issues = [
             $makeIssue(43, 'Cities issue', $fresh, '15 Dec 2026'),
@@ -89,90 +86,6 @@ final class ViewTest extends TestCase
         self::assertStringContainsString('Recent issues', $output);
         self::assertStringNotContainsString('Top picks', $output);
         self::assertStringNotContainsString('Want to read', $output);
-    }
-
-    public function testHomeNewIssuesFollowTheFifteenDayWindowAndStatusRules(): void
-    {
-        $daysAgo = static fn(int $days): string => date('Y-m-d', time() - $days * 86400);
-        $makeIssue = static function (int $id, string $date, string $status): array {
-            return [
-                'id' => $id,
-                'status' => $status,
-                'cover_url' => null,
-                'publication_name' => 'Monthly Review',
-                'title' => 'Issue ' . $id,
-                'issue_number' => (string) $id,
-                'issue_date' => $date,
-                'date_label' => $date,
-                'detail_url' => '/viewer.php?id=' . $id,
-            ];
-        };
-
-        $issues = [
-            $makeIssue(1, $daysAgo(14), 'unread'),      // fresh and unread: carousel
-            $makeIssue(2, $daysAgo(16), 'unread'),      // past the 15-day window: grid
-            $makeIssue(3, $daysAgo(2), 'read'),         // read: grid
-            $makeIssue(4, $daysAgo(1), 'in_progress'),  // in progress: Continue reading
-        ];
-        $continueIssues = array_values(array_filter(
-            $issues,
-            static fn(array $issue): bool => $issue['status'] === 'in_progress'
-        ));
-
-        $output = View::render('home', [
-            'issues' => $issues,
-            'continueIssues' => $continueIssues,
-        ], false);
-
-        // Exactly one issue qualifies, so the heading stays singular.
-        self::assertStringContainsString('>New issue</h2>', $output);
-        // Every issue appears exactly once, in its own section: the fresh
-        // unread one in the carousel, the read and stale ones in the recent
-        // grid, the in-progress one in Continue reading.
-        foreach ([1, 2, 3, 4] as $id) {
-            self::assertSame(
-                1,
-                substr_count($output, 'href="/viewer.php?id=' . $id . '"'),
-                'Issue ' . $id . ' must appear exactly once.'
-            );
-        }
-        // One carousel card plus the Continue reading card share the card
-        // style; the two aged-out browseable issues render as grid cards.
-        self::assertSame(2, substr_count($output, 'class="new-issue__card"'));
-        self::assertSame(2, substr_count($output, 'class="library-book"'));
-    }
-
-    public function testHomeHidesNewIssuesSectionWhenNothingQualifies(): void
-    {
-        $daysAgo = static fn(int $days): string => date('Y-m-d', time() - $days * 86400);
-        $makeIssue = static function (int $id, string $date, string $status): array {
-            return [
-                'id' => $id,
-                'status' => $status,
-                'cover_url' => null,
-                'publication_name' => 'Monthly Review',
-                'title' => 'Issue ' . $id,
-                'issue_number' => (string) $id,
-                'issue_date' => $date,
-                'date_label' => $date,
-                'detail_url' => '/viewer.php?id=' . $id,
-            ];
-        };
-
-        $output = View::render('home', [
-            'issues' => [
-                $makeIssue(1, $daysAgo(20), 'unread'),
-                $makeIssue(2, $daysAgo(3), 'read'),
-            ],
-        ], false);
-
-        // Nothing is fresh and unread, so the carousel section is not
-        // rendered at all...
-        self::assertStringNotContainsString('data-issue-carousel', $output);
-        self::assertStringNotContainsString('New issue', $output);
-        // ...and both issues fall through to the Recent issues grid.
-        self::assertStringContainsString('Recent issues', $output);
-        self::assertSame(2, substr_count($output, 'class="library-book"'));
     }
 
     public function testLibraryPublicationNameIsPlainText(): void

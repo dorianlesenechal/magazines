@@ -66,6 +66,7 @@ $issues = array_map('decorate_issue', $stmt->fetchAll());
 
 return View::render('library', [
     'title'        => 'Library',
+    'isAdmin'      => ($user['role'] ?? '') === 'admin',
     'issues'       => $issues,
     'publications' => Publications::list(),
     'statuses'     => ISSUE_STATUS_LABELS,

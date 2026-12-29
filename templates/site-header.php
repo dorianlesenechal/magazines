@@ -34,13 +34,6 @@ if (is_array($navUser) && ($navUser['role'] ?? '') === 'admin') {
         'mobile' => true,
         'icon' => '<rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
     ];
-    $navItems[] = [
-        'label' => 'Upload',
-        'path' => '/admin/upload.php',
-        'matches' => ['/admin/upload.php'],
-        'mobile' => true,
-        'icon' => '<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16.5v3A1.5 1.5 0 0 1 18.5 21h-13A1.5 1.5 0 0 1 4 19.5v-3"/>',
-    ];
 }
 
 $navItems[] = [

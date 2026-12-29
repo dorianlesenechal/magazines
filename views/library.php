@@ -4,7 +4,8 @@ declare(strict_types=1);
 /**
  * Library: filterable issue list with query-string filters.
  * Expects: $issues, $publications (id, name), $statuses (value => label),
- *          $filters (publication, status, subscriber, out_of_print), $view.
+ *          $filters (publication, status, subscriber, out_of_print), $view,
+ *          $isAdmin (admins get the upload "+" shortcut in the toolbar).
  * Body only. The app layout wraps this output.
  */
 
@@ -20,6 +21,8 @@ $e = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QU
 $yesNo = static fn(?int $value, int $expected): string => $value === $expected ? ' selected' : '';
 $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
     || $filters['subscriber'] !== null;
+$basePath = rtrim((string) (parse_url((string) (defined('APP_BASE_URL') ? APP_BASE_URL : ''), PHP_URL_PATH) ?: ''), '/');
+$appUrl = static fn(string $path): string => $basePath . '/' . ltrim($path, '/');
 ?>
 <section class="page-header">
     <div>
@@ -28,7 +31,38 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
     <span class="library-count"><?= count($issues) ?> issues</span>
 </section>
 
-<form class="filters admin-panel" method="get">
+<?php
+// Filter params survive the Grid/List switches; the toolbar now sits above
+// the (collapsible) filter panel so the funnel button can live beside them.
+$viewParams = array_filter([
+    'publication' => $filters['publication'],
+    'status' => $filters['status'],
+    'subscriber' => $filters['subscriber'],
+], static fn(mixed $value): bool => $value !== null && $value !== '');
+?>
+<nav class="library-view-toggle" aria-label="Issue display">
+    <?php if ($issues !== []): ?>
+        <a class="btn<?= $view === 'grid' ? ' btn-primary' : ' btn--ghost' ?>"
+           href="?<?= $e(http_build_query($viewParams + ['view' => 'grid'])) ?>"
+           aria-current="<?= $view === 'grid' ? 'page' : 'false' ?>">Grid</a>
+        <a class="btn<?= $view === 'list' ? ' btn-primary' : ' btn--ghost' ?>"
+           href="?<?= $e(http_build_query($viewParams + ['view' => 'list'])) ?>"
+           aria-current="<?= $view === 'list' ? 'page' : 'false' ?>">List</a>
+    <?php endif; ?>
+    <button class="btn btn--ghost library-filter-toggle" type="button"
+            data-filter-toggle aria-expanded="false" aria-controls="library-filters"
+            aria-label="Filters">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>
+    </button>
+    <?php if (!empty($isAdmin)): ?>
+        <a class="btn btn--icon" href="<?= $e($appUrl('/settings.php?tab=upload')) ?>"
+           aria-label="Upload issue" title="Upload issue">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </a>
+    <?php endif; ?>
+</nav>
+
+<form class="filters admin-panel" id="library-filters" method="get" hidden>
     <input type="hidden" name="view" value="<?= $e($view) ?>">
     <div class="field">
         <label class="field__label" for="filter-publication">Publication</label>
@@ -77,21 +111,6 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
         <p>No issues match these filters.</p>
     </div>
 <?php else: ?>
-    <?php
-    $viewParams = array_filter([
-        'publication' => $filters['publication'],
-        'status' => $filters['status'],
-        'subscriber' => $filters['subscriber'],
-    ], static fn(mixed $value): bool => $value !== null && $value !== '');
-    ?>
-    <nav class="library-view-toggle" aria-label="Issue display">
-        <a class="btn<?= $view === 'grid' ? ' btn-primary' : ' btn--ghost' ?>"
-           href="?<?= $e(http_build_query($viewParams + ['view' => 'grid'])) ?>"
-           aria-current="<?= $view === 'grid' ? 'page' : 'false' ?>">Grid</a>
-        <a class="btn<?= $view === 'list' ? ' btn-primary' : ' btn--ghost' ?>"
-           href="?<?= $e(http_build_query($viewParams + ['view' => 'list'])) ?>"
-           aria-current="<?= $view === 'list' ? 'page' : 'false' ?>">List</a>
-    </nav>
     <ul class="kiosk-grid library-grid<?= $view === 'list' ? ' library-grid--list' : '' ?>" role="list">
         <?php foreach ($issues as $issue): ?>
             <li>
@@ -112,3 +131,5 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
         <?php endforeach; ?>
     </ul>
 <?php endif; ?>
+
+<script type="module" src="<?= $e($appUrl('/assets/js/library-filters.js')) ?>"></script>
