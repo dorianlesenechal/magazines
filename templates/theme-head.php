@@ -6,6 +6,15 @@ $themeBaseUrl = defined('APP_BASE_URL')
         : (class_exists(Installer::class) ? Installer::suggestedBaseUrl() : ''));
 $siteBasePath = rtrim((string) (parse_url($themeBaseUrl, PHP_URL_PATH) ?: ''), '/');
 $siteAssetPath = $siteBasePath . '/assets';
+
+// Append the file's modification time as a cache-busting query string so
+// browsers always fetch the current asset after an update instead of
+// reusing a stale cached copy (e.g. an app.css from before the fonts move).
+$assetUrl = static function (string $relativePath) use ($siteAssetPath): string {
+    $mtime = filemtime(APP_ROOT . '/public/assets/' . $relativePath);
+    $url = $siteAssetPath . '/' . $relativePath;
+    return $mtime === false ? $url : $url . '?v=' . $mtime;
+};
 ?>
-<script src="<?= htmlspecialchars($siteAssetPath . '/js/theme.js', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"></script>
-<link rel="stylesheet" href="<?= htmlspecialchars($siteAssetPath . '/css/app.css', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+<script src="<?= htmlspecialchars($assetUrl('js/theme.js'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"></script>
+<link rel="stylesheet" href="<?= htmlspecialchars($assetUrl('css/app.css'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">

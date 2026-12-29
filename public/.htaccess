@@ -14,8 +14,11 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=308,L]
 
 # Serve vendored ES modules with a JavaScript content type; some hosts
 # default .mjs to text/plain, which browsers refuse to execute as modules.
+# Self-hosted WOFF2 fonts get an explicit MIME type too, matching the
+# project-root .htaccess (this file covers public/-as-document-root deploys).
 <IfModule mod_mime.c>
     AddType application/javascript .mjs
+    AddType font/woff2 woff2
 </IfModule>
 
 RewriteRule ^library\.php$ index.php [L,QSA]
