@@ -880,8 +880,8 @@ button {
     align-items: center;
     justify-content: center;
     align-self: flex-start;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 2.75rem;
+    height: 2.75rem;
     margin-bottom: var(--space-2);
     border: 0;
     border-radius: var(--radius-md);
@@ -898,8 +898,8 @@ button {
   }
 
   .app-nav-collapse .icon {
-    width: 1.375rem;
-    height: 1.375rem;
+    width: 1.5rem;
+    height: 1.5rem;
   }
 
   html[data-sidebar="collapsed"] .app-main {
@@ -1110,29 +1110,31 @@ button {
   gap: var(--space-2);
   padding: var(--space-3);
   border-radius: var(--radius-lg);
-  background: var(--hero-bg, var(--color-surface-raised));
+  background: var(--color-surface-raised);
   box-shadow: var(--shadow-card);
-  color: var(--hero-ink, var(--color-label));
+  color: var(--color-label);
   transition: transform var(--duration-base) var(--ease-standard),
       box-shadow var(--duration-base) var(--ease-standard);
   position: relative;
   isolation: isolate;
+  overflow: hidden;
 }
 
 .new-issue__card::before {
   content: '';
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: inherit;
-  filter: blur(20px) saturate(1.2);
-  opacity: 0.6;
-  z-index: -1;
+  inset: -20%;
+  background-image: var(--cover-url);
+  background-size: cover;
+  background-position: center;
+  filter: blur(40px) saturate(1.5);
+  opacity: 0.4;
+  z-index: 0;
 }
 
 .new-issue__card:hover {
   transform: scale(1.04);
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.25), 0 16px 40px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15), 0 16px 40px rgba(0, 0, 0, 0.1);
 }
 
 .new-issue__cover {
@@ -1546,7 +1548,7 @@ button {
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-separator);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-label);
   font-size: var(--text-body);
@@ -1592,6 +1594,7 @@ button {
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);
+  margin-bottom: var(--space-4);
   border: 1px solid var(--color-separator);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -2038,6 +2041,15 @@ button {
   border-radius: var(--radius-md);
 }
 
+/* Make publication names bold in table views for better visibility */
+.admin-page .table-wrap td a[href*="publication"] {
+  font-weight: var(--weight-semibold);
+}
+
+.admin-page .table-wrap td.admin-table-pub-name {
+  font-weight: var(--weight-semibold);
+}
+
 .publication-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
@@ -2133,8 +2145,8 @@ button {
   margin: 0;
 }
 
-/* Admin list header: section title or add button on the left, view toggle on the right. */
-.admin-list-header {
+/* Admin toolbar: section title or add button on the left, view toggle on the right. */
+.admin-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2143,7 +2155,7 @@ button {
   margin-bottom: var(--space-4);
 }
 
-.admin-list-header h2 {
+.admin-toolbar h2 {
   margin: 0;
 }
 
@@ -2507,7 +2519,7 @@ button {
   min-height: 2.75rem;
   padding: 0 var(--space-3);
   border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
 }
@@ -2557,7 +2569,7 @@ button {
   height: 2.75rem;
   padding: 0 var(--space-2);
   border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
   text-align: center;
@@ -2710,7 +2722,7 @@ button {
   bottom: env(safe-area-inset-bottom);
   display: flex;
   flex-direction: column;
-  max-height: 10rem;
+  max-height: 11rem;
   border-top: 1px solid rgba(255, 255, 255, 0.16);
   background: #1c1c1e;
   color: #fff;
@@ -2735,12 +2747,13 @@ button {
   display: grid;
   justify-items: center;
   gap: var(--space-1);
-  padding: var(--space-1);
-  border: 1px solid transparent;
+  padding: 0;
+  border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: rgba(255, 255, 255, 0.75);
+  color: rgba(255, 255, 255, 0.9);
   font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
   flex-shrink: 0;
   min-width: 5rem;
 }
@@ -2752,8 +2765,13 @@ button {
 
 .viewer-thumbnail:hover,
 .viewer-thumbnail.is-current {
-  border-color: rgba(255, 255, 255, 0.9);
   color: #fff;
+}
+
+.viewer-thumbnail:hover canvas,
+.viewer-thumbnail.is-current canvas {
+  outline: 2px solid rgba(255, 255, 255, 0.9);
+  outline-offset: 2px;
 }
 
 .viewer-thumbnail canvas {
@@ -2861,8 +2879,12 @@ button {
 
 .share-page .viewer-thumbnail:hover,
 .share-page .viewer-thumbnail.is-current {
-  border-color: var(--color-label);
   color: var(--color-label);
+}
+
+.share-page .viewer-thumbnail:hover canvas,
+.share-page .viewer-thumbnail.is-current canvas {
+  outline-color: var(--color-label);
 }
 
 .share-page .viewer__loading {

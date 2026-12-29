@@ -71,7 +71,7 @@ $coverUrl = !empty($issue['cover_url']) ? $issue['cover_url'] : null;
             <li class="issue-page__action">
                 <button type="button" class="issue-page__btn" id="btn-toggle-status" data-issue-id="<?= (int) $issue['id'] ?>" data-current="<?= $e($issue['status']) ?>">
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                    <?= $issue['status'] === 'read' ? 'Mark unread' : 'Mark as read' ?>
+                    <span id="btn-toggle-status-text"><?= $issue['status'] === 'read' ? 'Mark unread' : 'Mark as read' ?></span>
                 </button>
             </li>
             <?php endif; ?>
@@ -125,7 +125,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     body: new URLSearchParams({ csrf_token: csrf, issue_id: issueId, action: 'status', status: next }),
                 });
                 if (res.ok) {
-                    toggleBtn.textContent = next === 'read' ? 'Mark unread' : 'Mark as read';
+                    const statusText = document.getElementById('btn-toggle-status-text');
+                    if (statusText) {
+                        statusText.textContent = next === 'read' ? 'Mark unread' : 'Mark as read';
+                    }
                     toggleBtn.dataset.current = next;
                     const badge = document.querySelector('.issue-page__status-bar .badge');
                     if (badge) { badge.className = 'badge badge--' + next; badge.textContent = next === 'read' ? 'Read' : 'Unread'; }

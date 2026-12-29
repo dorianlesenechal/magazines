@@ -42,22 +42,6 @@ if ($newIssues !== []) {
     }
 }
 
-// Tint each card with a two-stop gradient sampled from its own cover (top
-// and bottom halves); the ink flips for contrast. The background value is
-// used as-is so callers can pass any CSS background (gradient or colour).
-$cardTint = static function (mixed $tint): string {
-    if (!is_array($tint)) {
-        return '';
-    }
-    $background = $tint['background'] ?? null;
-    if (!is_string($background) || $background === '') {
-        return '';
-    }
-    $ink = ($tint['ink'] ?? '') === 'dark' ? '#1d1d1f' : '#ffffff';
-    return '--hero-bg: ' . $background . ';'
-        . ' --hero-ink: ' . $ink . ';';
-};
-
 $baseUrl = defined('APP_BASE_URL')
     ? (string) APP_BASE_URL
     : (function_exists('env') ? (string) env('APP_BASE_URL', '') : '');
@@ -111,9 +95,9 @@ $issueCard = static function (array $issue) use ($e, $cover): string {
             </div>
             <ul class="new-issue__grid" role="list" data-new-issue-carousel>
                 <?php foreach ($newIssues as $index => $issue): ?>
-                    <?php $tintStyle = $cardTint($heroTints[$index] ?? null); ?>
+                    <?php $coverStyle = !empty($issue['cover_url']) ? '--cover-url: url(' . $e($issue['cover_url']) . ');' : ''; ?>
                     <li>
-                        <a class="new-issue__card" href="<?= $e($issue['detail_url']) ?>"<?php if ($tintStyle !== ''): ?> style="<?= $e($tintStyle) ?>"<?php endif; ?>>
+                        <a class="new-issue__card" href="<?= $e($issue['detail_url']) ?>"<?php if ($coverStyle !== ''): ?> style="<?= $e($coverStyle) ?>"<?php endif; ?>>
                             <span class="new-issue__cover"><?= $cover($issue) ?></span>
                             <span class="new-issue__meta">
                                 <span class="new-issue__publication"><?= $e($issue['publication_name']) ?></span>

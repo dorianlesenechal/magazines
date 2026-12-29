@@ -9,18 +9,6 @@ if ($navBasePath !== '' && ($navRequestPath === $navBasePath || str_starts_with(
     $navRequestPath = substr($navRequestPath, strlen($navBasePath)) ?: '/';
 }
 
-// The "Continue reading" list lives on the home page, so the Library
-// submenu only carries the admin management pages.
-$libraryChildren = [];
-
-if (is_array($navUser) && ($navUser['role'] ?? '') === 'admin') {
-    $libraryChildren[] = [
-        'label' => 'Issues',
-        'path' => '/admin/issues.php',
-        'matches' => ['/admin/issues.php'],
-    ];
-}
-
 $navItems = [
     [
         'label' => 'Home',
@@ -33,7 +21,6 @@ $navItems = [
         'label' => 'Library',
         'path' => '/library',
         'matches' => ['/library', '/library.php'],
-        'children' => $libraryChildren,
         'mobile' => true,
         'icon' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
     ],

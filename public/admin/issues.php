@@ -266,7 +266,7 @@ if (preg_match('/^\d{4}$/', $editYear) && !in_array((int) $editYear, $yearOption
         <h2>Issues</h2>
         <p>No issues yet.</p>
     <?php else: ?>
-        <div class="admin-list-header">
+        <div class="admin-toolbar">
             <h2>Issues</h2>
             <nav class="admin-view-toggle" aria-label="Issue display">
                 <a class="btn<?= $view === 'grid' ? ' btn-primary' : ' btn--ghost' ?>"
@@ -344,7 +344,7 @@ if (preg_match('/^\d{4}$/', $editYear) && !in_array((int) $editYear, $yearOption
                                 </span>
                             </td>
                             <td><?= e($issueDateLabel($issue)) ?></td>
-                            <td><?= e($issue['publication_name']) ?></td>
+                            <td class="admin-table-pub-name"><?= e($issue['publication_name']) ?></td>
                             <td><?= e($issue['issue_number']) ?></td>
                             <td><?= $issue['is_special'] ? 'Yes' : 'No' ?></td>
                             <td>

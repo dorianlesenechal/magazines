@@ -145,7 +145,7 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
     <?php endif; ?>
 
     <?php if ($action === 'list' && $publications !== []): ?>
-        <div class="admin-list-header">
+        <div class="admin-toolbar">
             <nav class="admin-view-toggle" aria-label="Publication display">
                 <a class="btn<?= $view === 'grid' ? ' btn-primary' : ' btn--ghost' ?>"
                    href="?view=grid"
