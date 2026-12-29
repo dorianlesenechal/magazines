@@ -44,6 +44,9 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('[data-theme-select]').forEach((select) => {
+            // Reflect the saved mode on load: applyMode() ran in <head> before
+            // the body existed, so the selects weren't around to be synced yet.
+            select.value = mode;
             select.addEventListener('change', () => {
                 applyMode(select.value);
                 try {

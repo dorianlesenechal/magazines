@@ -96,6 +96,11 @@ $endpoint  = $basePath . '/api/reading-state.php';
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title><?= htmlspecialchars($title . ' · LS.eu Newsstand', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></title>
     <?php require APP_ROOT . '/templates/theme-head.php'; ?>
+    <?php // The reader entry imports the shared engine by bare specifier; this
+          // import map resolves "reader-core" to the mtime-cache-busted URL so
+          // a deployed reader-core.js is never served stale — the same
+          // guarantee the ?v= query gives directly-referenced assets. ?>
+    <script type="importmap"><?= json_encode(['imports' => ['reader-core' => $assetUrl('js/reader-core.js')]], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 </head>
 <body class="viewer-page">
 <?php require APP_ROOT . '/templates/site-header.php'; ?>
@@ -199,6 +204,6 @@ $endpoint  = $basePath . '/api/reading-state.php';
 
 </main>
 
-<script type="module" src="<?= htmlspecialchars($basePath . '/assets/js/viewer.js', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"></script>
+<script type="module" src="<?= htmlspecialchars($assetUrl('js/viewer.js'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"></script>
 </body>
 </html>

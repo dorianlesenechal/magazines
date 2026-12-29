@@ -1,23 +1,12 @@
-// PDF.js 6.5.438 is vendored under public/assets/pdfjs/ and served from this
-// origin (no third-party CDN at runtime). Update deliberately: replace both
-// files with the same version and verify their checksums before deploying.
-import * as pdfjsLib from '../pdfjs/pdf.min.mjs';
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-    '../pdfjs/pdf.worker.min.mjs',
-    import.meta.url
-).href;
-
-const SAVE_DEBOUNCE_MS = 1000;
-const ZOOM_STEP = 1.25;
-const ZOOM_MIN = 0.25;
-const ZOOM_MAX = 4;
-// Gap (in CSS px) between the two pages of a spread; must match the
-// `.viewer__pages` gap in app.css.
-const SPREAD_GAP = 16;
-// Per-device reader layout chosen on the Settings page ("magazine" renders
-// spreads; "single" shows one page at a time). Magazine is the default.
-const READER_MODE_KEY = 'ls-eu-newsstand-reader-mode';
+// Logged-in reader entry point. The spread model, rendering, thumbnails,
+// zoom/fit, navigation and standard control wiring all live in the shared
+// reader-core.js engine; this file only supplies the page's DOM, the account
+// configuration, and the behaviours that exist solely here: progress saving,
+// read-status updates and the share-link copy button.
+// Bare specifier: viewer.php's <head> renders an import map resolving
+// "reader-core" to the mtime-cache-busted reader-core.js URL, so this shared
+// engine is never served stale after a deploy (same guarantee as ?v= assets).
+import { createReader } from 'reader-core';
 
 const root = document.getElementById('viewer');
 const stage = document.getElementById('stage');
@@ -47,76 +36,32 @@ const cfg = {
     lastPage: Math.max(1, Number(root.dataset.lastPage) || 1),
 };
 
-function readReaderMode() {
-    try {
-        return localStorage.getItem(READER_MODE_KEY) === 'single' ? 'single' : 'magazine';
-    } catch {
-        return 'magazine';
-    }
-}
+const SAVE_DEBOUNCE_MS = 1000;
 
-const view = {
-    pdf: null,
-    numPages: 0,
-    readerMode: readReaderMode(),
-    spreads: [],
-    spreadIndex: 0,
-    page: 1,
-    fitWidth: true,
-    fitPage: false,
-    zoom: 1,
-    currentScale: 0,
-    renderTask: null,
-    rendering: false,
-    pendingPage: null,
-    saveTimer: null,
-    lastSavedPage: 0,
+const { view } = createReader({
+    els: {
+        stage, pagesContainer, pageInput, pageTotal, errorBox,
+        btnPrev, btnNext, btnZoomIn, btnZoomOut, btnFit, btnFitPage,
+        loadingOverlay, btnThumbnails, thumbnailPanel, thumbnailList,
+    },
+    pdfUrl: cfg.pdfUrl,
+    startPage: cfg.lastPage,
     status: cfg.status,
-    thumbnailObserver: null,
-    canvases: [],
-};
+    loadErrorMessage: 'The issue could not be loaded.',
+    onBeforeLoad: (v) => updateStatusButton(v),
+    onNavigate: (v, atEnd) => {
+        scheduleProgressSave(v);
+        if (atEnd && v.status !== 'read') setStatus(v, 'read');
+    },
+    onAfterControls: (v) => {
+        if (v.status === 'unread') setStatus(v, 'in_progress').catch(() => {});
+    },
+    onAfterRender: (v) => {
+        if (v.page === v.numPages && v.status !== 'read') setStatus(v, 'read');
+    },
+});
 
-/**
- * Build the spread list for magazine view: the first and last pages stand
- * alone and the pages between them are paired side by side; an odd leftover
- * before the last page becomes its own single spread. Single view returns
- * one page per spread.
- * @param {number} numPages
- * @returns {number[][]}
- */
-function buildSpreads(numPages) {
-    const spreads = [];
-    if (numPages <= 0) return spreads;
-    if (view.readerMode === 'single' || numPages === 1) {
-        for (let page = 1; page <= numPages; page += 1) {
-            spreads.push([page]);
-        }
-        return spreads;
-    }
-
-    spreads.push([1]);
-    let page = 2;
-    while (page < numPages) {
-        if (page + 1 < numPages) {
-            spreads.push([page, page + 1]);
-            page += 2;
-        } else {
-            spreads.push([page]);
-            page += 1;
-        }
-    }
-    spreads.push([numPages]);
-    return spreads;
-}
-
-/**
- * @param {number} pageNumber
- * @returns {number}
- */
-function spreadIndexForPage(pageNumber) {
-    const index = view.spreads.findIndex((spread) => spread.includes(pageNumber));
-    return index === -1 ? 0 : index;
-}// ---------- Networking ----------
+// ---------- Networking (logged-in only) ----------
 
 /**
  * POST form data to the reading-state endpoint with the CSRF token.
@@ -135,302 +80,46 @@ function post(data, keepalive = false) {
     });
 }
 
-function scheduleProgressSave() {
-    clearTimeout(view.saveTimer);
-    view.saveTimer = setTimeout(saveProgressNow, SAVE_DEBOUNCE_MS);
+function scheduleProgressSave(v) {
+    clearTimeout(v.saveTimer);
+    v.saveTimer = setTimeout(() => saveProgressNow(v), SAVE_DEBOUNCE_MS);
 }
 
-async function saveProgressNow(keepalive = false) {
-    clearTimeout(view.saveTimer);
-    view.saveTimer = null;
-    if (view.page === view.lastSavedPage) return;
+async function saveProgressNow(v, keepalive = false) {
+    clearTimeout(v.saveTimer);
+    v.saveTimer = null;
+    if (v.page === v.lastSavedPage) return;
 
-    const page = view.page;
+    const page = v.page;
     try {
         const res = await post({ action: 'progress', last_page: page }, keepalive);
-        if (res.ok) view.lastSavedPage = page;
+        if (res.ok) v.lastSavedPage = page;
     } catch {
         // Network failure: the next page change will retry.
     }
 }
 
-async function setStatus(status) {
+async function setStatus(v, status) {
     try {
         const res = await post({ action: 'status', status });
         if (!res.ok) throw new Error('Status update failed');
-        view.status = status;
-        updateStatusButton();
+        v.status = status;
+        updateStatusButton(v);
     } catch {
-        showError('Could not update reading status. Please try again.');
+        errorBox.textContent = 'Could not update reading status. Please try again.';
+        errorBox.hidden = false;
     }
 }
 
-// ---------- UI helpers ----------
-
-function showError(message) {
-    errorBox.textContent = message;
-    errorBox.hidden = false;
+function updateStatusButton(v) {
+    statusLabel.textContent = v.status === 'read' ? 'Mark unread' : 'Mark read';
+    btnStatus.setAttribute('aria-pressed', String(v.status === 'read'));
 }
 
-function setLoading(visible) {
-    if (loadingOverlay) loadingOverlay.hidden = !visible;
-}
-
-function updateStatusButton() {
-    statusLabel.textContent = view.status === 'read' ? 'Mark unread' : 'Mark read';
-    btnStatus.setAttribute('aria-pressed', String(view.status === 'read'));
-}
-
-function updateControls() {
-    const total = view.numPages;
-    pageInput.value = String(view.page);
-    pageInput.max = String(total);
-    pageTotal.textContent = String(total);
-    const lastSpread = Math.max(0, view.spreads.length - 1);
-    btnPrev.disabled = view.spreadIndex <= 0;
-    btnNext.disabled = view.spreadIndex >= lastSpread;
-    btnFit.setAttribute('aria-pressed', String(view.fitWidth));
-    btnFitPage.setAttribute('aria-pressed', String(view.fitPage));
-    const spreadPages = new Set(view.spreads[view.spreadIndex] ?? []);
-    thumbnailList.querySelectorAll('.viewer-thumbnail').forEach((thumbnail) => {
-        const selected = spreadPages.has(Number(thumbnail.dataset.page));
-        thumbnail.classList.toggle('is-current', selected);
-        if (selected) {
-            thumbnail.setAttribute('aria-current', 'page');
-        } else {
-            thumbnail.removeAttribute('aria-current');
-        }
-    });
-}// ---------- Rendering ----------
-
-function createPageThumbnails() {
-    if ('IntersectionObserver' in window) {
-        view.thumbnailObserver = new IntersectionObserver((entries) => {
-            entries.forEach((entry) => {
-                if (!entry.isIntersecting) return;
-                view.thumbnailObserver.unobserve(entry.target);
-                renderThumbnail(entry.target);
-            });
-        }, { root: thumbnailList, rootMargin: '120px' });
-    }
-
-    for (let pageNumber = 1; pageNumber <= view.numPages; pageNumber += 1) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'viewer-thumbnail';
-        button.dataset.page = String(pageNumber);
-        button.setAttribute('aria-label', `Go to page ${pageNumber}`);
-        button.innerHTML = `<canvas aria-hidden="true"></canvas><span>Page ${pageNumber}</span>`;
-        button.addEventListener('click', () => {
-            if (!view.thumbnailObserver) renderThumbnail(button);
-            goTo(pageNumber);
-        });
-        thumbnailList.append(button);
-        view.thumbnailObserver?.observe(button);
-    }
-
-    updateControls();
-}
-
-async function renderThumbnail(button) {
-    const pageNumber = Number(button.dataset.page);
-    const thumbCanvas = button.querySelector('canvas');
-    if (!thumbCanvas || !view.pdf) return;
-
-    try {
-        const page = await view.pdf.getPage(pageNumber);
-        const base = page.getViewport({ scale: 1 });
-        const viewport = page.getViewport({ scale: 104 / base.width });
-        const context = thumbCanvas.getContext('2d');
-        thumbCanvas.width = Math.ceil(viewport.width);
-        thumbCanvas.height = Math.ceil(viewport.height);
-        await page.render({ canvasContext: context, viewport }).promise;
-    } catch (err) {
-        console.error(err);
-        const message = document.createElement('span');
-        message.className = 'viewer-thumbnail__error';
-        message.textContent = 'Preview unavailable';
-        button.append(message);
-    }
-}
-
-/**
- * Compute the render scale shared by every page of the current spread.
- * @param {Array<{width: number, height: number}>} baseViewports
- * @returns {number}
- */
-function computeSpreadScale(baseViewports) {
-    const totalWidth = baseViewports.reduce((sum, base) => sum + base.width, 0)
-        + SPREAD_GAP * Math.max(0, baseViewports.length - 1);
-    if (view.fitWidth) {
-        const available = Math.max(1, stage.clientWidth - 32);
-        return available / totalWidth;
-    }
-    if (view.fitPage) {
-        // Whole spread visible: limited by whichever dimension is tighter.
-        const availableWidth = Math.max(1, stage.clientWidth - 32);
-        const availableHeight = Math.max(1, stage.clientHeight - 32);
-        const tallest = Math.max(...baseViewports.map((base) => base.height));
-        return Math.min(availableWidth / totalWidth, availableHeight / tallest);
-    }
-    return view.zoom;
-}
-
-/** Make sure the pages container holds exactly `count` visible canvases. */
-function ensureCanvases(count) {
-    while (view.canvases.length < count) {
-        const pageCanvas = document.createElement('canvas');
-        pageCanvas.setAttribute('aria-hidden', 'true');
-        pagesContainer.append(pageCanvas);
-        view.canvases.push(pageCanvas);
-    }
-    view.canvases.forEach((pageCanvas, index) => {
-        pageCanvas.hidden = index >= count;
-    });
-}async function renderSpread() {
-    if (!view.pdf) return;
-
-    const spread = view.spreads[view.spreadIndex] ?? [];
-    if (spread.length === 0) return;
-
-    // Serialise renders: if one is running, remember the latest request only.
-    if (view.rendering) {
-        view.pendingPage = view.page;
-        if (view.renderTask) view.renderTask.cancel();
-        return;
-    }
-
-    view.rendering = true;
-    try {
-        const pages = await Promise.all(
-            spread.map((pageNumber) => view.pdf.getPage(pageNumber))
-        );
-        const baseViewports = pages.map((page) => page.getViewport({ scale: 1 }));
-        const scale = computeSpreadScale(baseViewports);
-        view.currentScale = scale;
-        const dpr = window.devicePixelRatio || 1;
-
-        ensureCanvases(spread.length);
-        for (let index = 0; index < pages.length; index += 1) {
-            const page = pages[index];
-            const pageCanvas = view.canvases[index];
-            const context = pageCanvas.getContext('2d');
-            const viewport = page.getViewport({ scale });
-
-            pageCanvas.width = Math.floor(viewport.width * dpr);
-            pageCanvas.height = Math.floor(viewport.height * dpr);
-            pageCanvas.style.width = `${Math.floor(viewport.width)}px`;
-            pageCanvas.style.height = `${Math.floor(viewport.height)}px`;
-
-            context.setTransform(dpr, 0, 0, dpr, 0, 0);
-            const task = page.render({ canvasContext: context, viewport });
-            view.renderTask = task;
-            await task.promise;
-        }
-    } catch (err) {
-        if (err?.name !== 'RenderingCancelledException') {
-            showError('This page could not be rendered.');
-            console.error(err);
-        }
-    } finally {
-        view.rendering = false;
-        view.renderTask = null;
-        if (view.pendingPage !== null) {
-            const next = view.pendingPage;
-            view.pendingPage = null;
-            view.spreadIndex = spreadIndexForPage(next);
-            renderSpread();
-        }
-    }
-}
-
-/**
- * Navigate to a page, clamped to the valid range; the spread containing the
- * page is shown.
- * @param {number} pageNumber
- */
-function goTo(pageNumber) {
-    if (!view.numPages) return;
-    const target = Math.min(Math.max(1, pageNumber), view.numPages);
-    view.page = target;
-    view.spreadIndex = spreadIndexForPage(target);
-    updateControls();
-    renderSpread();
-    scheduleProgressSave();
-
-    // Auto-mark read when the shown spread reaches the last page.
-    const spread = view.spreads[view.spreadIndex] ?? [];
-    if (spread.includes(view.numPages) && view.status !== 'read') {
-        setStatus('read');
-    }
-}
-
-/** Navigate one spread backwards or forwards. */
-function goToSpread(index) {
-    const lastSpread = Math.max(0, view.spreads.length - 1);
-    const clamped = Math.min(Math.max(0, index), lastSpread);
-    const spread = view.spreads[clamped];
-    if (spread) goTo(spread[0]);
-}
-
-function setZoom(newZoom) {
-    view.fitWidth = false;
-    view.fitPage = false;
-    view.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, newZoom));
-    updateControls();
-    renderSpread();
-}
-
-function currentEffectiveZoom() {
-    if (!view.pdf) return 1;
-    // Zooming out of a fit mode continues from the scale actually shown.
-    return view.currentScale > 0 ? view.currentScale : view.zoom;
-}// ---------- Event wiring ----------
-
-btnPrev.addEventListener('click', () => goToSpread(view.spreadIndex - 1));
-btnNext.addEventListener('click', () => goToSpread(view.spreadIndex + 1));
-pageInput.addEventListener('change', () => {
-    const page = Number(pageInput.value);
-    if (Number.isInteger(page)) {
-        goTo(page);
-    } else {
-        pageInput.value = String(view.page);
-    }
-});
-pageInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-        event.preventDefault();
-        pageInput.blur();
-    }
-});
-btnZoomIn.addEventListener('click', () => setZoom(currentEffectiveZoom() * ZOOM_STEP));
-btnZoomOut.addEventListener('click', () => setZoom(currentEffectiveZoom() / ZOOM_STEP));
-
-btnFit.addEventListener('click', () => {
-    view.fitWidth = true;
-    view.fitPage = false;
-    updateControls();
-    renderSpread();
-});
-
-btnFitPage.addEventListener('click', () => {
-    view.fitPage = !view.fitPage;
-    if (view.fitPage) view.fitWidth = false;
-    updateControls();
-    renderSpread();
-});
+// ---------- Page-specific controls ----------
 
 btnStatus.addEventListener('click', () => {
-    setStatus(view.status === 'read' ? 'unread' : 'read');
-});
-btnThumbnails.addEventListener('click', () => {
-    const opening = thumbnailPanel.hidden;
-    thumbnailPanel.hidden = !opening;
-    btnThumbnails.setAttribute('aria-expanded', String(opening));
-    if (opening) {
-        thumbnailPanel.style.top = `${document.querySelector('.viewer__toolbar').getBoundingClientRect().bottom}px`;
-        thumbnailList.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
-    }
+    setStatus(view, view.status === 'read' ? 'unread' : 'read');
 });
 
 const shareCopyButton = document.getElementById('share-copy');
@@ -449,82 +138,9 @@ shareCopyButton?.addEventListener('click', async () => {
     }
 });
 
-document.addEventListener('keydown', (event) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const tag = event.target?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-
-    switch (event.key) {
-        case 'ArrowLeft':
-        case 'ArrowUp':
-            event.preventDefault();
-            goToSpread(view.spreadIndex - 1);
-            break;
-        case 'ArrowRight':
-        case 'ArrowDown':
-            event.preventDefault();
-            goToSpread(view.spreadIndex + 1);
-            break;
-    }
-});
-
-// Re-fit on viewport resize when in a fit mode.
-let resizeFrame = null;
-window.addEventListener('resize', () => {
-    if (!thumbnailPanel.hidden) {
-        thumbnailPanel.style.top = `${document.querySelector('.viewer__toolbar').getBoundingClientRect().bottom}px`;
-    }
-    if ((!view.fitWidth && !view.fitPage) || !view.pdf) return;
-    cancelAnimationFrame(resizeFrame);
-    resizeFrame = requestAnimationFrame(() => renderSpread());
-});
-
 // Flush a pending save when the page is hidden or closed.
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && view.saveTimer) {
-        saveProgressNow(true);
+        saveProgressNow(view, true);
     }
 });
-
-// ---------- Startup ----------
-
-async function init() {
-    updateStatusButton();
-    setLoading(true);
-
-    try {
-        view.pdf = await pdfjsLib.getDocument({
-            url: cfg.pdfUrl,
-            withCredentials: true,
-            isImageDecoderSupported: false,
-        }).promise;
-    } catch (err) {
-        setLoading(false);
-        showError('The issue could not be loaded.');
-        console.error(err);
-        return;
-    }
-
-    view.numPages = view.pdf.numPages;
-    view.spreads = buildSpreads(view.numPages);
-    view.page = Math.min(Math.max(1, cfg.lastPage), view.numPages);
-    view.spreadIndex = spreadIndexForPage(view.page);
-    view.lastSavedPage = view.page;
-    createPageThumbnails();
-    updateControls();
-
-    // Mark in progress on first open when still unread.
-    if (view.status === 'unread') {
-        setStatus('in_progress').catch(() => {});
-    }
-
-    await renderSpread();
-    setLoading(false);
-
-    // Resume at the last page; reaching it immediately still marks read.
-    if (view.page === view.numPages && view.status !== 'read') {
-        setStatus('read');
-    }
-}
-
-init();

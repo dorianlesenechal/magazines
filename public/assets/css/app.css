@@ -2037,7 +2037,9 @@ button {
    6. Full-screen PDF reader
    ========================================================================== */
 
-.viewer-page {
+/* The logged-in reader and the public share reader share one shell. */
+.viewer-page,
+.share-page {
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
@@ -2050,7 +2052,8 @@ button {
   display: none;
 }
 
-.viewer-page .viewer {
+.viewer-page .viewer,
+.share-page .viewer {
   position: fixed;
   inset: 0;
   display: flex;
@@ -2214,12 +2217,20 @@ button {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  gap: 16px; /* Must match SPREAD_GAP in viewer.js. */
+  gap: 16px; /* Must match SPREAD_GAP in reader-core.js. */
   max-width: 100%;
 }
 
 .viewer__pages canvas {
   display: block;
+  /* Keep each page at the size PDF.js rendered it: never let the flex
+     container shrink or stretch it, and never inherit a max-width cap.
+     This is the pre-v1.6 #pdf-canvas contract — without `flex: none` a
+     zoomed spread gets squashed to the stage width instead of scrolling,
+     and without the white background transparent PDFs show the dark stage. */
+  flex: none;
+  max-width: none;
+  background: #fff;
   box-shadow: 0 2px 16px rgba(0, 0, 0, 0.4);
 }
 
@@ -2254,8 +2265,7 @@ button {
 }
 
 /* Full-screen iOS-style activity indicator shown while the issue loads. */
-.viewer__loading,
-.share-reader__loading {
+.viewer__loading {
   position: fixed;
   inset: 0;
   z-index: 20;
@@ -2269,17 +2279,7 @@ button {
   background: color-mix(in srgb, #1c1c1e 62%, transparent);
 }
 
-/* The share reader follows the site theme, so its scrim is theme-aware. */
-.share-reader__loading {
-  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
-}
-
-.share-reader__loading .ios-spinner {
-  color: var(--color-label);
-}
-
-.viewer__loading[hidden],
-.share-reader__loading[hidden] {
+.viewer__loading[hidden] {
   display: none;
 }
 
@@ -2391,13 +2391,6 @@ button {
   color: #ff9f0a;
 }
 
-#pdf-canvas {
-  flex: none;
-  max-width: none;
-  background: #fff;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-}
-
 .viewer__error {
   position: fixed;
   z-index: 2;
@@ -2412,68 +2405,105 @@ button {
   text-align: center;
 }
 
+/* ---------------------------------------------------------------------------
+   Share reader theming
+   The logged-in reader (.viewer-page) is intentionally always dark. The public
+   share reader (.share-page) instead follows the site theme, so visitors can
+   pick Auto / Light / Dark from the toolbar's [data-theme-select] (wired by
+   theme.js, persisted in localStorage). These .share-page-scoped overrides win
+   over the shared dark rules above by specificity and re-skin the chrome with
+   the same --color-* tokens the rest of the app uses; when the resolved theme
+   is dark they simply reproduce the shared dark values. The white page canvases
+   and the error box are deliberately left as-is (pages are paper-white in both
+   themes; the destructive-error styling reads correctly on either).
+   --------------------------------------------------------------------------- */
 .share-page {
-  min-height: 100vh;
+  background: var(--color-bg);
 }
 
-.share-reader {
-  display: flex;
-  min-height: 100vh;
-  flex-direction: column;
+.share-page .viewer {
+  background: var(--color-bg);
 }
 
-.share-reader__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  border-bottom: 1px solid var(--color-separator);
+.share-page .viewer__toolbar,
+.share-page .viewer__navbar {
+  border-color: var(--color-separator);
   background: var(--color-surface);
+  color: var(--color-label);
 }
 
-.share-reader__toolbar h1 {
-  font-size: var(--text-title-2);
+.share-page .viewer__toolbar .btn--icon,
+.share-page .viewer__navbar .btn--icon,
+.share-page .viewer__controls .btn {
+  color: var(--color-label);
 }
 
-.share-reader__toolbar > div:first-child > p:last-child {
+.share-page .viewer__pub {
   color: var(--color-label-secondary);
-  font-size: var(--text-footnote);
 }
 
-.share-reader__controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+.share-page .viewer__pub:hover {
+  color: var(--color-label);
 }
 
-.share-reader__controls span {
-  font-size: var(--text-footnote);
+.share-page .viewer__controls .btn:not(.btn--icon) {
+  background: var(--color-fill);
 }
 
-.share-reader__stage {
-  display: flex;
-  flex: 1;
-  min-height: 20rem;
-  justify-content: center;
-  overflow: auto;
-  padding: var(--space-4);
-  overscroll-behavior: contain;
+/* Below 720px the controls row wraps and gains a top separator (see the
+   media query further down); re-color it with the themed separator token so
+   it reads on the light share chrome too. */
+.share-page .viewer__controls {
+  border-top-color: var(--color-separator);
 }
 
-#share-canvas {
-  flex: none;
-  max-width: none;
-  align-self: flex-start;
-  background: #fff;
+.share-page .viewer__page-input {
+  border-color: var(--color-separator);
+  background: var(--color-fill);
+  color: var(--color-label);
+}
+
+.share-page .viewer__page-total {
+  color: var(--color-label-secondary);
+}
+
+.share-page .viewer__thumbnails {
+  border-right-color: var(--color-separator);
+  background: var(--color-surface);
+  color: var(--color-label);
   box-shadow: var(--shadow-card);
 }
 
-.share-reader__error {
-  margin: var(--space-4);
-  color: var(--color-destructive);
+.share-page .viewer__thumbnails-title {
+  border-bottom-color: var(--color-separator);
+}
+
+.share-page .viewer-thumbnail {
+  color: var(--color-label-secondary);
+}
+
+.share-page .viewer-thumbnail:hover,
+.share-page .viewer-thumbnail.is-current {
+  border-color: var(--color-label);
+  color: var(--color-label);
+}
+
+.share-page .viewer__loading {
+  background: color-mix(in srgb, var(--color-surface) 62%, transparent);
+}
+
+.share-page .ios-spinner {
+  color: var(--color-label);
+}
+
+/* Appearance select in the share toolbar: compact, but themed like every other
+   .select (it inherits --color-surface / --color-label / --color-separator). */
+.viewer__theme-select {
+  width: auto;
+  min-width: 6.5rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-footnote);
 }
 
 @media (max-width: 520px) {
@@ -2518,10 +2548,6 @@ button {
 
   .viewer-share {
     margin-left: auto;
-  }
-
-  .share-reader__toolbar {
-    align-items: flex-start;
   }
 }
 
