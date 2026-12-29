@@ -102,7 +102,7 @@ $title = (string) $issue['publication_name'] . ' — ' . (string) $issue['issue_
         <input class="viewer__page-input" id="page-input" type="number" min="1" value="1" inputmode="numeric">
         <span class="viewer__page-total">of <span id="page-total" aria-live="polite">–</span></span>
         <button type="button" class="btn btn--icon" id="btn-next" aria-label="Next page">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6 6 6"/></svg>
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
         </button>
     </nav>
 

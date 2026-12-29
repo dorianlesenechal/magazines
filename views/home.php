@@ -100,7 +100,7 @@ $carouselHead = static function (string $headingId, string $label) use ($e): str
         . '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>'
         . '</button>'
         . '<button type="button" class="new-issue__nav-btn" data-carousel-next aria-label="Next issues">'
-        . '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6 6 6"/></svg>'
+        . '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>'
         . '</button>'
         . '</div>'
         . '</div>';
@@ -121,7 +121,7 @@ $carouselHead = static function (string $headingId, string $label) use ($e): str
                         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
                     </button>
                     <button type="button" class="new-issue__nav-btn" data-carousel-next aria-label="Next issues">
-                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6 6 6"/></svg>
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
                     </button>
                 </div>
             </div>

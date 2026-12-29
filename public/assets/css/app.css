@@ -995,7 +995,7 @@ button {
     border: 1px solid color-mix(in srgb, var(--color-label) 10%, transparent);
     border-radius: var(--radius-xl);
     background: var(--color-surface);
-    background: color-mix(in srgb, var(--color-surface) 75%, transparent);
+    background: color-mix(in srgb, var(--color-surface) 65%, transparent);
     backdrop-filter: blur(24px) saturate(180%);
     -webkit-backdrop-filter: blur(24px) saturate(180%);
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
@@ -2001,7 +2001,7 @@ button {
 }
 
 .admin-panel,
-.admin-page section {
+.admin-page section:not(.page-header) {
   margin: var(--space-5) 0;
   padding: var(--space-5);
   border: 1px solid var(--color-separator);
@@ -2302,7 +2302,7 @@ button {
     grid-column: 1 / -1;
   }
 
-  .admin-page section {
+  .admin-page section:not(.page-header) {
     padding: var(--space-4);
   }
 }

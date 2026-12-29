@@ -135,7 +135,6 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
 <main class="container app-main admin-page">
     <section class="page-header">
         <div>
-            <p class="eyebrow">Admin</p>
             <h1 class="page-title">Publications</h1>
         </div>
         <a class="btn btn--icon" href="?action=new" aria-label="Add publication" title="Add publication">

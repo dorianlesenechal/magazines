@@ -151,6 +151,10 @@ function home_page(): string
 {
     $user = Auth::requireLogin();
 
+    // Home feed: the latest issues the reader has not finished. Read issues
+    // are filtered out here — not in the view — so they never take one of
+    // the 24 slots and older unread issues move up to fill them. In-progress
+    // issues stay in the feed; the view separates them into "Continue reading".
     $stmt = Db::pdo()->prepare(
         'SELECT i.id, i.issue_number, i.issue_date, i.title, i.is_special,
                 p.name AS publication_name, p.periodicity, p.is_subscriber,
@@ -159,6 +163,7 @@ function home_page(): string
          FROM issues i
          JOIN publications p ON p.id = i.publication_id
          LEFT JOIN user_issue_state s ON s.issue_id = i.id AND s.user_id = :uid
+         WHERE COALESCE(s.status, \'unread\') <> \'read\'
          ORDER BY i.issue_date DESC, i.id DESC
          LIMIT 24'
     );

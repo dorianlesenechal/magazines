@@ -1119,7 +1119,12 @@ document.querySelectorAll('[data-reader-select]').forEach((select) => {
 </script>
 
 <?php if ($tab === 'upload'): ?>
-<script type="module" src="<?= $h($siteBasePath) ?>/assets/js/upload.js"></script>
+<?php // The module URL is page-relative on purpose: $siteBasePath is computed
+      // inside Layout::head()'s template scope (theme-head.php is required
+      // there) and is not visible in this file. Resolving against the page's
+      // own directory yields the same URL under any APP_BASE_URL, because
+      // this page always sits at the app root. ?>
+<script type="module" src="assets/js/upload.js"></script>
 <?php endif; ?>
 <?php
 Layout::foot();

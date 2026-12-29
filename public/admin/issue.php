@@ -219,15 +219,17 @@ if (preg_match('/^\d{4}$/', $editYear) && !in_array((int) $editYear, $yearOption
             <p class="hint">A cover is stored. Upload a new file to replace it.</p>
         <?php endif; ?>
 
-        <button type="submit" class="button-primary">Save changes</button>
-        <a class="btn btn--secondary" href="../issue?id=<?= (int) $issue['id'] ?>">Cancel</a>
-        <?php // The delete action travels as the submit button's own name/value
-              // pair; formnovalidate keeps deletion possible even when a field
-              // is temporarily empty. ?>
-        <button type="submit" name="action" value="delete" class="btn btn-danger" formnovalidate
-                onclick="return confirm('Delete this issue and its PDF? This cannot be undone.');">
-            Delete issue
-        </button>
+        <p class="form-actions">
+            <button type="submit" class="button-primary">Save changes</button>
+            <a class="btn btn--secondary" href="../issue?id=<?= (int) $issue['id'] ?>">Cancel</a>
+            <?php // The delete action travels as the submit button's own name/value
+                  // pair; formnovalidate keeps deletion possible even when a field
+                  // is temporarily empty. ?>
+            <button type="submit" name="action" value="delete" class="btn btn-danger" formnovalidate
+                    onclick="return confirm('Delete this issue and its PDF? This cannot be undone.');">
+                Delete issue
+            </button>
+        </p>
     </form>
 </main>
 <script>
