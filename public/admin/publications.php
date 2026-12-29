@@ -133,25 +133,27 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
 <body>
 <?php require APP_ROOT . '/templates/site-header.php'; ?>
 <main class="container app-main admin-page">
-    <h1>Publications</h1>
+    <div class="admin-title-row">
+        <h1>Publications</h1>
+        <a class="btn btn--icon" href="?action=new" aria-label="Add publication" title="Add publication">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </a>
+    </div>
 
     <?php if ($flash !== null): ?>
         <p class="flash flash-<?= e($flash['type']) ?>" role="status"><?= e($flash['message']) ?></p>
     <?php endif; ?>
 
-    <?php if ($action === 'list'): ?>
+    <?php if ($action === 'list' && $publications !== []): ?>
         <div class="admin-list-header">
-            <a class="button" href="?action=new">Add publication</a>
-            <?php if ($publications !== []): ?>
-                <nav class="admin-view-toggle" aria-label="Publication display">
-                    <a class="btn<?= $view === 'grid' ? ' btn-primary' : ' btn--ghost' ?>"
-                       href="?view=grid"
-                       aria-current="<?= $view === 'grid' ? 'page' : 'false' ?>">Grid</a>
-                    <a class="btn<?= $view === 'table' ? ' btn-primary' : ' btn--ghost' ?>"
-                       href="?view=table"
-                       aria-current="<?= $view === 'table' ? 'page' : 'false' ?>">Table</a>
-                </nav>
-            <?php endif; ?>
+            <nav class="admin-view-toggle" aria-label="Publication display">
+                <a class="btn<?= $view === 'grid' ? ' btn-primary' : ' btn--ghost' ?>"
+                   href="?view=grid"
+                   aria-current="<?= $view === 'grid' ? 'page' : 'false' ?>">Grid</a>
+                <a class="btn<?= $view === 'table' ? ' btn-primary' : ' btn--ghost' ?>"
+                   href="?view=table"
+                   aria-current="<?= $view === 'table' ? 'page' : 'false' ?>">Table</a>
+            </nav>
         </div>
 
         <?php if ($publications === []): ?>
@@ -188,7 +190,7 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                                     <div class="pub-tag-row">
                                         <?php if ((int) $pub['is_subscriber'] === 1): ?>
                                             <span class="pub-tag pub-tag--subscriber">
-                                                <svg class="pub-tag__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                                                <svg class="pub-tag__seal" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.15 13.92 A2.45 2.45 0 0 1 17.23 17.23 A2.45 2.45 0 0 1 13.92 19.15 A2.45 2.45 0 0 1 10.08 19.15 A2.45 2.45 0 0 1 6.77 17.23 A2.45 2.45 0 0 1 4.85 13.92 A2.45 2.45 0 0 1 4.85 10.08 A2.45 2.45 0 0 1 6.77 6.77 A2.45 2.45 0 0 1 10.08 4.85 A2.45 2.45 0 0 1 13.92 4.85 A2.45 2.45 0 0 1 17.23 6.77 A2.45 2.45 0 0 1 19.15 10.08 A2.45 2.45 0 0 1 19.15 13.92 Z"/><path d="M8.3 12.3l2.7 2.7 4.9-5.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                                 Subscriber
                                             </span>
                                         <?php endif; ?>
@@ -232,7 +234,7 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                             <p class="publication-card__flags">
                                 <?php if ((int) $pub['is_subscriber'] === 1): ?>
                                     <span class="pub-tag pub-tag--subscriber">
-                                        <svg class="pub-tag__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                                        <svg class="pub-tag__seal" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.15 13.92 A2.45 2.45 0 0 1 17.23 17.23 A2.45 2.45 0 0 1 13.92 19.15 A2.45 2.45 0 0 1 10.08 19.15 A2.45 2.45 0 0 1 6.77 17.23 A2.45 2.45 0 0 1 4.85 13.92 A2.45 2.45 0 0 1 4.85 10.08 A2.45 2.45 0 0 1 6.77 6.77 A2.45 2.45 0 0 1 10.08 4.85 A2.45 2.45 0 0 1 13.92 4.85 A2.45 2.45 0 0 1 17.23 6.77 A2.45 2.45 0 0 1 19.15 10.08 A2.45 2.45 0 0 1 19.15 13.92 Z"/><path d="M8.3 12.3l2.7 2.7 4.9-5.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                         Subscriber
                                     </span>
                                 <?php endif; ?>

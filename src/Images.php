@@ -121,6 +121,74 @@ final class Images
     }
 
     /**
+     * Returns the average RGB colour of the top and bottom halves of an image
+     * as [[r1, g1, b1], [r2, g2, b2]] (0-255 each), or null when the bytes
+     * cannot be decoded. When one half is fully transparent the other half's
+     * colour is repeated so the pair stays usable. Used to tint cards with a
+     * gradient derived from the cover itself.
+     *
+     * @return array{0:array{0:int,1:int,2:int},1:array{0:int,1:int,2:int}}|null
+     */
+    public static function averageColorPair(string $bytes): ?array
+    {
+        if (!extension_loaded('gd') || $bytes === '') {
+            return null;
+        }
+
+        $src = @imagecreatefromstring($bytes);
+        if ($src === false) {
+            return null;
+        }
+
+        $width = imagesx($src);
+        $height = imagesy($src);
+        $steps = 12;
+        $halves = [
+            ['r' => 0, 'g' => 0, 'b' => 0, 'count' => 0],
+            ['r' => 0, 'g' => 0, 'b' => 0, 'count' => 0],
+        ];
+
+        for ($i = 1; $i <= $steps; $i++) {
+            for ($j = 1; $j <= $steps; $j++) {
+                $x = (int) floor(($i - 0.5) * $width / $steps);
+                $y = (int) floor(($j - 0.5) * $height / $steps);
+                $pixel = @imagecolorat($src, $x, $y);
+                if (!is_int($pixel)) {
+                    continue;
+                }
+                if ((($pixel >> 24) & 0x7F) === 127) {
+                    continue; // Fully transparent pixel.
+                }
+                $half = $y < $height / 2 ? 0 : 1;
+                $halves[$half]['r'] += ($pixel >> 16) & 0xFF;
+                $halves[$half]['g'] += ($pixel >> 8) & 0xFF;
+                $halves[$half]['b'] += $pixel & 0xFF;
+                $halves[$half]['count']++;
+            }
+        }
+        imagedestroy($src);
+
+        $colors = [];
+        foreach ($halves as $half) {
+            if ($half['count'] === 0) {
+                $colors[] = null;
+                continue;
+            }
+            $colors[] = [
+                (int) round($half['r'] / $half['count']),
+                (int) round($half['g'] / $half['count']),
+                (int) round($half['b'] / $half['count']),
+            ];
+        }
+
+        if ($colors[0] === null && $colors[1] === null) {
+            return null;
+        }
+
+        return [$colors[0] ?? $colors[1], $colors[1] ?? $colors[0]];
+    }
+
+    /**
      * Returns the average RGB colour of an image as [r, g, b] (0-255 each),
      * or null when the bytes cannot be decoded. Samples a coarse grid so the
      * cost stays small even for large covers. Used to tint cards with the

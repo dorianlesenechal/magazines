@@ -12,11 +12,16 @@ const SAVE_DEBOUNCE_MS = 1000;
 const ZOOM_STEP = 1.25;
 const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 4;
+// Gap (in CSS px) between the two pages of a spread; must match the
+// `.viewer__pages` gap in app.css.
+const SPREAD_GAP = 16;
+// Per-device reader layout chosen on the Settings page ("magazine" renders
+// spreads; "single" shows one page at a time). Magazine is the default.
+const READER_MODE_KEY = 'ls-eu-newsstand-reader-mode';
 
 const root = document.getElementById('viewer');
 const stage = document.getElementById('stage');
-const canvas = document.getElementById('pdf-canvas');
-const ctx = canvas.getContext('2d');
+const pagesContainer = document.getElementById('pdf-pages');
 const pageInput = document.getElementById('page-input');
 const pageTotal = document.getElementById('page-total');
 const errorBox = document.getElementById('viewer-error');
@@ -42,9 +47,20 @@ const cfg = {
     lastPage: Math.max(1, Number(root.dataset.lastPage) || 1),
 };
 
+function readReaderMode() {
+    try {
+        return localStorage.getItem(READER_MODE_KEY) === 'single' ? 'single' : 'magazine';
+    } catch {
+        return 'magazine';
+    }
+}
+
 const view = {
     pdf: null,
     numPages: 0,
+    readerMode: readReaderMode(),
+    spreads: [],
+    spreadIndex: 0,
     page: 1,
     fitWidth: true,
     fitPage: false,
@@ -57,9 +73,50 @@ const view = {
     lastSavedPage: 0,
     status: cfg.status,
     thumbnailObserver: null,
+    canvases: [],
 };
 
-// ---------- Networking ----------
+/**
+ * Build the spread list for magazine view: the first and last pages stand
+ * alone and the pages between them are paired side by side; an odd leftover
+ * before the last page becomes its own single spread. Single view returns
+ * one page per spread.
+ * @param {number} numPages
+ * @returns {number[][]}
+ */
+function buildSpreads(numPages) {
+    const spreads = [];
+    if (numPages <= 0) return spreads;
+    if (view.readerMode === 'single' || numPages === 1) {
+        for (let page = 1; page <= numPages; page += 1) {
+            spreads.push([page]);
+        }
+        return spreads;
+    }
+
+    spreads.push([1]);
+    let page = 2;
+    while (page < numPages) {
+        if (page + 1 < numPages) {
+            spreads.push([page, page + 1]);
+            page += 2;
+        } else {
+            spreads.push([page]);
+            page += 1;
+        }
+    }
+    spreads.push([numPages]);
+    return spreads;
+}
+
+/**
+ * @param {number} pageNumber
+ * @returns {number}
+ */
+function spreadIndexForPage(pageNumber) {
+    const index = view.spreads.findIndex((spread) => spread.includes(pageNumber));
+    return index === -1 ? 0 : index;
+}// ---------- Networking ----------
 
 /**
  * POST form data to the reading-state endpoint with the CSRF token.
@@ -129,12 +186,14 @@ function updateControls() {
     pageInput.value = String(view.page);
     pageInput.max = String(total);
     pageTotal.textContent = String(total);
-    btnPrev.disabled = view.page <= 1;
-    btnNext.disabled = view.page >= total;
+    const lastSpread = Math.max(0, view.spreads.length - 1);
+    btnPrev.disabled = view.spreadIndex <= 0;
+    btnNext.disabled = view.spreadIndex >= lastSpread;
     btnFit.setAttribute('aria-pressed', String(view.fitWidth));
     btnFitPage.setAttribute('aria-pressed', String(view.fitPage));
+    const spreadPages = new Set(view.spreads[view.spreadIndex] ?? []);
     thumbnailList.querySelectorAll('.viewer-thumbnail').forEach((thumbnail) => {
-        const selected = Number(thumbnail.dataset.page) === view.page;
+        const selected = spreadPages.has(Number(thumbnail.dataset.page));
         thumbnail.classList.toggle('is-current', selected);
         if (selected) {
             thumbnail.setAttribute('aria-current', 'page');
@@ -142,9 +201,7 @@ function updateControls() {
             thumbnail.removeAttribute('aria-current');
         }
     });
-}
-
-// ---------- Rendering ----------
+}// ---------- Rendering ----------
 
 function createPageThumbnails() {
     if ('IntersectionObserver' in window) {
@@ -198,50 +255,78 @@ async function renderThumbnail(button) {
 }
 
 /**
- * Compute the render scale for the current page.
- * @param {import('pdfjs-dist').PDFPageProxy} page
+ * Compute the render scale shared by every page of the current spread.
+ * @param {Array<{width: number, height: number}>} baseViewports
+ * @returns {number}
  */
-function computeScale(page) {
-    const base = page.getViewport({ scale: 1 });
+function computeSpreadScale(baseViewports) {
+    const totalWidth = baseViewports.reduce((sum, base) => sum + base.width, 0)
+        + SPREAD_GAP * Math.max(0, baseViewports.length - 1);
     if (view.fitWidth) {
         const available = Math.max(1, stage.clientWidth - 32);
-        return available / base.width;
+        return available / totalWidth;
     }
     if (view.fitPage) {
-        // Whole page visible: limited by whichever dimension is tighter.
+        // Whole spread visible: limited by whichever dimension is tighter.
         const availableWidth = Math.max(1, stage.clientWidth - 32);
         const availableHeight = Math.max(1, stage.clientHeight - 32);
-        return Math.min(availableWidth / base.width, availableHeight / base.height);
+        const tallest = Math.max(...baseViewports.map((base) => base.height));
+        return Math.min(availableWidth / totalWidth, availableHeight / tallest);
     }
     return view.zoom;
 }
 
-async function renderPage(pageNumber) {
+/** Make sure the pages container holds exactly `count` visible canvases. */
+function ensureCanvases(count) {
+    while (view.canvases.length < count) {
+        const pageCanvas = document.createElement('canvas');
+        pageCanvas.setAttribute('aria-hidden', 'true');
+        pagesContainer.append(pageCanvas);
+        view.canvases.push(pageCanvas);
+    }
+    view.canvases.forEach((pageCanvas, index) => {
+        pageCanvas.hidden = index >= count;
+    });
+}async function renderSpread() {
     if (!view.pdf) return;
+
+    const spread = view.spreads[view.spreadIndex] ?? [];
+    if (spread.length === 0) return;
 
     // Serialise renders: if one is running, remember the latest request only.
     if (view.rendering) {
-        view.pendingPage = pageNumber;
+        view.pendingPage = view.page;
         if (view.renderTask) view.renderTask.cancel();
         return;
     }
 
     view.rendering = true;
     try {
-        const page = await view.pdf.getPage(pageNumber);
-        const scale = computeScale(page);
+        const pages = await Promise.all(
+            spread.map((pageNumber) => view.pdf.getPage(pageNumber))
+        );
+        const baseViewports = pages.map((page) => page.getViewport({ scale: 1 }));
+        const scale = computeSpreadScale(baseViewports);
         view.currentScale = scale;
-        const viewport = page.getViewport({ scale });
         const dpr = window.devicePixelRatio || 1;
 
-        canvas.width = Math.floor(viewport.width * dpr);
-        canvas.height = Math.floor(viewport.height * dpr);
-        canvas.style.width = `${Math.floor(viewport.width)}px`;
-        canvas.style.height = `${Math.floor(viewport.height)}px`;
+        ensureCanvases(spread.length);
+        for (let index = 0; index < pages.length; index += 1) {
+            const page = pages[index];
+            const pageCanvas = view.canvases[index];
+            const context = pageCanvas.getContext('2d');
+            const viewport = page.getViewport({ scale });
 
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        view.renderTask = page.render({ canvasContext: ctx, viewport });
-        await view.renderTask.promise;
+            pageCanvas.width = Math.floor(viewport.width * dpr);
+            pageCanvas.height = Math.floor(viewport.height * dpr);
+            pageCanvas.style.width = `${Math.floor(viewport.width)}px`;
+            pageCanvas.style.height = `${Math.floor(viewport.height)}px`;
+
+            context.setTransform(dpr, 0, 0, dpr, 0, 0);
+            const task = page.render({ canvasContext: context, viewport });
+            view.renderTask = task;
+            await task.promise;
+        }
     } catch (err) {
         if (err?.name !== 'RenderingCancelledException') {
             showError('This page could not be rendered.');
@@ -253,27 +338,39 @@ async function renderPage(pageNumber) {
         if (view.pendingPage !== null) {
             const next = view.pendingPage;
             view.pendingPage = null;
-            renderPage(next);
+            view.spreadIndex = spreadIndexForPage(next);
+            renderSpread();
         }
     }
 }
 
 /**
- * Navigate to a page, clamped to the valid range.
+ * Navigate to a page, clamped to the valid range; the spread containing the
+ * page is shown.
  * @param {number} pageNumber
  */
 function goTo(pageNumber) {
     if (!view.numPages) return;
     const target = Math.min(Math.max(1, pageNumber), view.numPages);
     view.page = target;
+    view.spreadIndex = spreadIndexForPage(target);
     updateControls();
-    renderPage(target);
+    renderSpread();
     scheduleProgressSave();
 
-    // Auto-mark read on reaching the last page.
-    if (target === view.numPages && view.status !== 'read') {
+    // Auto-mark read when the shown spread reaches the last page.
+    const spread = view.spreads[view.spreadIndex] ?? [];
+    if (spread.includes(view.numPages) && view.status !== 'read') {
         setStatus('read');
     }
+}
+
+/** Navigate one spread backwards or forwards. */
+function goToSpread(index) {
+    const lastSpread = Math.max(0, view.spreads.length - 1);
+    const clamped = Math.min(Math.max(0, index), lastSpread);
+    const spread = view.spreads[clamped];
+    if (spread) goTo(spread[0]);
 }
 
 function setZoom(newZoom) {
@@ -281,19 +378,17 @@ function setZoom(newZoom) {
     view.fitPage = false;
     view.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, newZoom));
     updateControls();
-    renderPage(view.page);
+    renderSpread();
 }
 
 function currentEffectiveZoom() {
     if (!view.pdf) return 1;
     // Zooming out of a fit mode continues from the scale actually shown.
     return view.currentScale > 0 ? view.currentScale : view.zoom;
-}
+}// ---------- Event wiring ----------
 
-// ---------- Event wiring ----------
-
-btnPrev.addEventListener('click', () => goTo(view.page - 1));
-btnNext.addEventListener('click', () => goTo(view.page + 1));
+btnPrev.addEventListener('click', () => goToSpread(view.spreadIndex - 1));
+btnNext.addEventListener('click', () => goToSpread(view.spreadIndex + 1));
 pageInput.addEventListener('change', () => {
     const page = Number(pageInput.value);
     if (Number.isInteger(page)) {
@@ -315,14 +410,14 @@ btnFit.addEventListener('click', () => {
     view.fitWidth = true;
     view.fitPage = false;
     updateControls();
-    renderPage(view.page);
+    renderSpread();
 });
 
 btnFitPage.addEventListener('click', () => {
     view.fitPage = !view.fitPage;
     if (view.fitPage) view.fitWidth = false;
     updateControls();
-    renderPage(view.page);
+    renderSpread();
 });
 
 btnStatus.addEventListener('click', () => {
@@ -363,17 +458,17 @@ document.addEventListener('keydown', (event) => {
         case 'ArrowLeft':
         case 'ArrowUp':
             event.preventDefault();
-            goTo(view.page - 1);
+            goToSpread(view.spreadIndex - 1);
             break;
         case 'ArrowRight':
         case 'ArrowDown':
             event.preventDefault();
-            goTo(view.page + 1);
+            goToSpread(view.spreadIndex + 1);
             break;
     }
 });
 
-// Re-fit on viewport resize when in fit-width mode.
+// Re-fit on viewport resize when in a fit mode.
 let resizeFrame = null;
 window.addEventListener('resize', () => {
     if (!thumbnailPanel.hidden) {
@@ -381,7 +476,7 @@ window.addEventListener('resize', () => {
     }
     if ((!view.fitWidth && !view.fitPage) || !view.pdf) return;
     cancelAnimationFrame(resizeFrame);
-    resizeFrame = requestAnimationFrame(() => renderPage(view.page));
+    resizeFrame = requestAnimationFrame(() => renderSpread());
 });
 
 // Flush a pending save when the page is hidden or closed.
@@ -411,7 +506,9 @@ async function init() {
     }
 
     view.numPages = view.pdf.numPages;
+    view.spreads = buildSpreads(view.numPages);
     view.page = Math.min(Math.max(1, cfg.lastPage), view.numPages);
+    view.spreadIndex = spreadIndexForPage(view.page);
     view.lastSavedPage = view.page;
     createPageThumbnails();
     updateControls();
@@ -421,11 +518,11 @@ async function init() {
         setStatus('in_progress').catch(() => {});
     }
 
-    await renderPage(view.page);
+    await renderSpread();
     setLoading(false);
 
-    // Resume at the last page; reaching it immediately still marks read via goTo.
-    if (view.page === view.numPages && view.status !== 'read' && cfg.lastPage === view.numPages) {
+    // Resume at the last page; reaching it immediately still marks read.
+    if (view.page === view.numPages && view.status !== 'read') {
         setStatus('read');
     }
 }

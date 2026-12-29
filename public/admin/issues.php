@@ -186,10 +186,7 @@ if (preg_match('/^\d{4}$/', $editYear) && !in_array((int) $editYear, $yearOption
         </ul>
     <?php endif; ?>
 
-    <?php if ($editing === null): ?>
-        <p>Issues require a stored PDF. Use the upload workflow to add a PDF and its issue details.</p>
-        <p><a class="button-primary" href="upload.php">Upload PDF issues</a></p>
-    <?php else: ?>
+    <?php if ($editing !== null): ?>
     <form method="post" action="<?= e($formAction) ?>" enctype="multipart/form-data" class="form admin-panel admin-form">
         <input type="hidden" name="_csrf" value="<?= e(Csrf::token()) ?>">
 

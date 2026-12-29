@@ -17,4 +17,5 @@ $assetUrl = static function (string $relativePath) use ($siteAssetPath): string 
 };
 ?>
 <script src="<?= htmlspecialchars($assetUrl('js/theme.js'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"></script>
+<script src="<?= htmlspecialchars($assetUrl('js/sidebar.js'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"></script>
 <link rel="stylesheet" href="<?= htmlspecialchars($assetUrl('css/app.css'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">

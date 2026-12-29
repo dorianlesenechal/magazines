@@ -6,8 +6,9 @@ declare(strict_types=1);
  * for the current reading and recent issues. Expects: $issues (list of
  * decorated issue rows, newest first). Optional: $continueIssues and
  * $heroTints (list index-aligned with the first issues; each entry is null
- * or ["background" => "r, g, b", "ink" => "light"|"dark"] sampled from that
- * card's cover for the tinted card).
+ * or ["background" => a ready-to-use CSS background value such as a
+ * linear-gradient or rgb() colour sampled from that card's cover,
+ * "ink" => "light"|"dark"] for the tinted card).
  * Body only. The app layout wraps this output.
  */
 
@@ -23,16 +24,20 @@ $newIssues = array_slice($issues, 0, 10);
 $recentIssues = array_slice($issues, 10);
 $heroTints = $heroTints ?? [];
 
-// The row reads as a "new issue" while the newest cover is fresh; otherwise "latest issue".
-$newIssueLabel = 'Latest issue';
+// The row reads as "new issue(s)" while the newest cover is fresh; otherwise
+// "latest issue(s)". The label is plural whenever the row holds more than
+// one issue.
+$newIssueLabel = count($newIssues) > 1 ? 'Latest issues' : 'Latest issue';
 if ($newIssues !== []) {
     $newestTimestamp = strtotime((string) $newIssues[0]['issue_date']);
     if ($newestTimestamp !== false && $newestTimestamp >= strtotime('-45 days')) {
-        $newIssueLabel = 'New issue';
+        $newIssueLabel = count($newIssues) > 1 ? 'New issues' : 'New issue';
     }
 }
 
-// Tint each card with its own cover's average colour; the ink flips for contrast.
+// Tint each card with a two-stop gradient sampled from its own cover (top
+// and bottom halves); the ink flips for contrast. The background value is
+// used as-is so callers can pass any CSS background (gradient or colour).
 $cardTint = static function (mixed $tint): string {
     if (!is_array($tint)) {
         return '';
@@ -42,7 +47,7 @@ $cardTint = static function (mixed $tint): string {
         return '';
     }
     $ink = ($tint['ink'] ?? '') === 'dark' ? '#1d1d1f' : '#ffffff';
-    return '--hero-bg: rgb(' . $background . ');'
+    return '--hero-bg: ' . $background . ';'
         . ' --hero-ink: ' . $ink . ';';
 };
 

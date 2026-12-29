@@ -186,10 +186,11 @@ function home_page(): string
     $stmt->execute(['uid' => (int) $user['id']]);
     $continueIssues = array_map('decorate_issue', $stmt->fetchAll());
 
-    // Sample up to ten covers so each "new issue" carousel card can borrow
-    // its own average colour (Apple News style); ink flips for readable
-    // contrast. Entries stay index-aligned with the first ten issues
-    // (null = untinted).
+    // Sample up to ten covers so each "new issue" carousel card can borrow a
+    // two-stop gradient from its own cover (Apple News style): the top and
+    // bottom halves are averaged separately and blended into a gradient. Ink
+    // flips for readable contrast. Entries stay index-aligned with the first
+    // ten issues (null = untinted).
     $heroTints = [];
     $coverStmt = Db::pdo()->prepare('SELECT cover FROM issues WHERE id = ? LIMIT 1');
     foreach (array_slice($issues, 0, 10) as $issue) {
@@ -198,12 +199,15 @@ function home_page(): string
             $coverStmt->execute([(int) $issue['id']]);
             $coverBytes = $coverStmt->fetchColumn();
             if (is_string($coverBytes) && $coverBytes !== '') {
-                $average = Images::averageColor($coverBytes);
-                if ($average !== null) {
-                    [$r, $g, $b] = $average;
-                    $luminance = (0.2126 * $r + 0.7152 * $g + 0.0722 * $b) / 255;
+                $halves = Images::averageColorPair($coverBytes);
+                if ($halves !== null) {
+                    [$top, $bottom] = $halves;
+                    $luminance = (0.2126 * (($top[0] + $bottom[0]) / 2)
+                        + 0.7152 * (($top[1] + $bottom[1]) / 2)
+                        + 0.0722 * (($top[2] + $bottom[2]) / 2)) / 255;
                     $tint = [
-                        'background' => $r . ', ' . $g . ', ' . $b,
+                        'background' => 'linear-gradient(165deg, rgb(' . $top[0] . ', ' . $top[1] . ', ' . $top[2] . ') 0%, rgb('
+                            . $bottom[0] . ', ' . $bottom[1] . ', ' . $bottom[2] . ') 100%)',
                         'ink' => $luminance > 0.55 ? 'dark' : 'light',
                     ];
                 }
@@ -226,7 +230,6 @@ $router->get('/', static fn(): string => home_page());
 $libraryPage = static fn(): string => require APP_ROOT . '/public/library.php';
 $router->get('/library', $libraryPage);
 $router->get('/library.php', $libraryPage);
-$router->get('/recent', static fn(): string => require APP_ROOT . '/public/recent.php');
 $publicationPage = static fn(): string => require APP_ROOT . '/public/publication.php';
 $router->get('/publication', $publicationPage);
 
