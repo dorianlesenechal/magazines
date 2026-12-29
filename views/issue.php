@@ -15,7 +15,7 @@ $appUrl = static fn(string $path): string => $basePath . '/' . ltrim($path, '/')
 $title = $issue['title'] ?: $issue['issue_number'];
 $readerUrl = $appUrl('/viewer.php?id=' . (int) $issue['id']);
 $publicationUrl = $appUrl('/publication?id=' . (int) $issue['publication_id']);
-$editIssueUrl = $appUrl('/admin/issues.php?id=' . (int) $issue['id']);
+$editIssueUrl = $appUrl('/admin/issue.php?id=' . (int) $issue['id']);
 $coverUrl = !empty($issue['cover_url']) ? $issue['cover_url'] : null;
 ?>
 <div class="issue-page">

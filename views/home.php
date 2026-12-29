@@ -71,14 +71,11 @@ $issueCard = static function (array $issue) use ($e, $cover): string {
 };
 
 // Card for the "Continue reading" carousel: the markup the "New issues"
-// carousel renders inline — cover with its blurred cover tint behind,
-// publication name and date below.
+// carousel renders inline — cover, publication name and date below. The
+// blurred cover tint behind "New issues" cards is intentionally absent
+// here (see .new-issue--continue in app.css).
 $carouselCard = static function (array $issue) use ($e, $cover): string {
-    $coverStyle = !empty($issue['cover_url'])
-        ? ' style="--cover-url: url(' . $e($issue['cover_url']) . ');"'
-        : '';
-
-    return '<a class="new-issue__card" href="' . $e($issue['detail_url']) . '"' . $coverStyle . '>'
+    return '<a class="new-issue__card" href="' . $e($issue['detail_url']) . '">'
         . '<span class="new-issue__cover">' . $cover($issue) . '</span>'
         . '<span class="new-issue__meta">'
         . '<span class="new-issue__publication">' . $e($issue['publication_name']) . '</span>'
@@ -139,7 +136,7 @@ $carouselHead = static function (string $headingId, string $label) use ($e): str
         </section>
 
         <?php if ($continueReading !== []): ?>
-            <section class="new-issue" data-issue-carousel aria-labelledby="continue-heading">
+            <section class="new-issue new-issue--continue" data-issue-carousel aria-labelledby="continue-heading">
                 <?= $carouselHead('continue-heading', 'Continue reading') ?>
                 <ul class="new-issue__grid" role="list" data-carousel-track>
                     <?php foreach (array_slice($continueReading, 0, 8) as $issue): ?>

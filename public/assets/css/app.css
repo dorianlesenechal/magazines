@@ -1139,6 +1139,12 @@ button {
   z-index: 0;
 }
 
+/* The "Continue reading" row uses plain cards: the blurred cover tint
+   that sits behind "New issues" cards is removed here. */
+.new-issue--continue .new-issue__card::before {
+  content: none;
+}
+
 .new-issue__card:hover {
   transform: scale(1.04);
   box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15), 0 16px 40px rgba(0, 0, 0, 0.1);
@@ -1874,8 +1880,8 @@ button {
 }
 
 /* Compact variant: smaller font, padding and radius, but kept at the 44px
-   (2.75rem) touch-target height so it matches every other button — including
-   the issue-menu button it sits beside in admin rows — and stays accessible. */
+   (2.75rem) touch-target height so it matches every other button and stays
+   accessible. */
 .btn-small {
   min-height: 2.75rem;
   padding: 0 var(--space-3);
@@ -1971,6 +1977,13 @@ button {
 .admin-form > label.checkbox {
   display: flex;
   align-items: center;
+}
+
+/* MM/YYYY month/year selects used when editing monthly issues. */
+.issue-date-monthly {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .admin-page input:not([type="checkbox"]):not([type="file"]),
@@ -2154,134 +2167,6 @@ button {
   gap: var(--space-2);
 }
 
-/* Inline row of action buttons (Read / Edit / Delete) in admin table cells and cards. */
-.admin-row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-}
-
-/* Three-dot per-issue menu (grid cards and table rows). */
-.issue-menu {
-  position: relative;
-  display: inline-flex;
-}
-
-.issue-menu__button {
-  display: grid;
-  place-items: center;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
-  border: 1px solid var(--color-separator);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-label);
-  cursor: pointer;
-  list-style: none;
-}
-
-.issue-menu__button::-webkit-details-marker {
-  display: none;
-}
-
-.issue-menu__button:hover {
-  background: var(--color-fill);
-}
-
-.issue-menu__icon {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  fill: currentColor;
-  stroke: none;
-}
-
-.issue-menu__items {
-  position: absolute;
-  inset-inline-end: 0;
-  top: calc(100% + var(--space-1));
-  z-index: 30;
-  display: grid;
-  gap: var(--space-1);
-  min-inline-size: 9rem;
-  padding: var(--space-1);
-  border: 1px solid var(--color-separator);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-}
-
-/* Flipped above the button when it would overflow the viewport. */
-.issue-menu__items--above {
-  top: auto;
-  bottom: calc(100% + var(--space-1));
-}
-
-.issue-menu__item {
-  display: block;
-  inline-size: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-label);
-  font: inherit;
-  text-align: start;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.issue-menu__item:hover {
-  background: var(--color-fill);
-}
-
-/* Destructive "Delete issue" button: trash icon, red text on white by day.
-   The pair inverts at night (white on red), like the filled buttons
-   (--color-button-bg/text). The tinted border keeps the white chip legible
-   on the white popup; the hover tint mixes toward the text colour so it
-   lightens in both themes. */
-.issue-menu__item--danger {
-  --menu-danger-bg: #ffffff;
-  --menu-danger-fg: var(--color-destructive);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  border: 1px solid color-mix(in srgb, var(--color-destructive) 35%, transparent);
-  background: var(--menu-danger-bg);
-  color: var(--menu-danger-fg);
-  font-weight: var(--weight-semibold);
-}
-
-.issue-menu__item--danger .icon {
-  inline-size: 1rem;
-  block-size: 1rem;
-}
-
-.issue-menu__item--danger:hover {
-  background: color-mix(in srgb, var(--menu-danger-fg) 10%, var(--menu-danger-bg));
-}
-
-/* Night mode inverts the destructive button: white text on red. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .issue-menu__item--danger {
-    --menu-danger-bg: var(--color-destructive);
-    --menu-danger-fg: #ffffff;
-  }
-}
-
-:root[data-theme="dark"] .issue-menu__item--danger {
-  --menu-danger-bg: var(--color-destructive);
-  --menu-danger-fg: #ffffff;
-}
-
-/* MM/YYYY month/year selects used when editing monthly issues. */
-.issue-date-monthly {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 /* .btn-small redefines the button surface; keep the filled variant filled. */
 .btn-small.btn-primary {
   background: var(--color-button-bg);
@@ -2315,58 +2200,6 @@ button {
 .admin-thumb--logo img {
   padding: var(--space-1);
   object-fit: contain;
-}
-
-/* Admin issue grid: cover cards without titles. */
-.admin-issue-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.admin-issue-card {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--color-separator);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-}
-
-.admin-issue-card__cover {
-  display: block;
-  overflow: hidden;
-  aspect-ratio: 3 / 4;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-}
-
-.admin-issue-card__cover img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.admin-issue-card__meta,
-.admin-issue-card__special {
-  margin: 0;
-  color: var(--color-label-secondary);
-  font-size: var(--text-footnote);
-}
-
-.admin-issue-card__special {
-  font-weight: var(--weight-semibold);
-}
-
-.admin-issue-card__actions {
-  margin-top: auto;
 }
 
 .drop-zone,
