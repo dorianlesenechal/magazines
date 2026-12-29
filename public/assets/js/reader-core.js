@@ -29,10 +29,16 @@ export const READER_MODE_KEY = 'ls-eu-newsstand-reader-mode';
 
 export function readReaderMode() {
     try {
-        return localStorage.getItem(READER_MODE_KEY) === 'single' ? 'single' : 'magazine';
+        const stored = localStorage.getItem(READER_MODE_KEY);
+        if (stored === 'single' || stored === 'magazine') {
+            return stored;
+        }
     } catch {
-        return 'magazine';
+        // localStorage unavailable, fall through to default
     }
+    // Default to single page on mobile/tablet, magazine on desktop
+    const isSmallScreen = window.matchMedia('(max-width: 899px)').matches;
+    return isSmallScreen ? 'single' : 'magazine';
 }
 
 /**
@@ -78,8 +84,8 @@ export function createReader(config) {
         spreads: [],
         spreadIndex: 0,
         page: 1,
-        fitWidth: true,
-        fitPage: false,
+        fitWidth: false,
+        fitPage: true,
         zoom: 1,
         currentScale: 0,
         renderTask: null,
@@ -389,8 +395,7 @@ export function createReader(config) {
         thumbnailPanel.hidden = !opening;
         btnThumbnails.setAttribute('aria-expanded', String(opening));
         if (opening) {
-            thumbnailPanel.style.top = `${document.querySelector('.viewer__toolbar').getBoundingClientRect().bottom}px`;
-            thumbnailList.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
+            thumbnailList.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'center' });
         }
     });
 
@@ -416,9 +421,6 @@ export function createReader(config) {
     // Re-fit on viewport resize when in a fit mode.
     let resizeFrame = null;
     window.addEventListener('resize', () => {
-        if (!thumbnailPanel.hidden) {
-            thumbnailPanel.style.top = `${document.querySelector('.viewer__toolbar').getBoundingClientRect().bottom}px`;
-        }
         if ((!view.fitWidth && !view.fitPage) || !view.pdf) return;
         cancelAnimationFrame(resizeFrame);
         resizeFrame = requestAnimationFrame(() => renderSpread());

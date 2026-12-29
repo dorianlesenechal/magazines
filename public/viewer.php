@@ -142,11 +142,15 @@ $endpoint  = $basePath . '/api/reading-state.php';
             </button>
 
             <button type="button" class="btn" id="btn-status">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
                 <span id="status-label"><?= $status === 'read' ? 'Mark unread' : 'Mark read' ?></span>
             </button>
         </div>
         <details class="viewer-share">
-            <summary class="btn btn--secondary">Share issue</summary>
+            <summary class="btn btn--secondary">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                Share issue
+            </summary>
             <form method="post" action="viewer.php?id=<?= (int) $issueId ?>" class="viewer-share__form">
                 <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="issue_id" value="<?= (int) $issueId ?>">

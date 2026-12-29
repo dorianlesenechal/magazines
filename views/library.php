@@ -11,7 +11,7 @@ declare(strict_types=1);
 /** @var list<array<string, mixed>> $issues */
 /** @var list<array{id: int, name: string}> $publications */
 /** @var array<string, string> $statuses */
-/** @var array{publication: ?int, status: string, subscriber: ?int, out_of_print: ?int} $filters */
+/** @var array{publication: ?int, status: string, subscriber: ?int} $filters */
 /** @var 'grid'|'list' $view */
 
 $e = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -19,7 +19,7 @@ $e = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QU
 // Yes/No select options map to 1/0 in the query string. Empty means "any".
 $yesNo = static fn(?int $value, int $expected): string => $value === $expected ? ' selected' : '';
 $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
-    || $filters['subscriber'] !== null || $filters['out_of_print'] !== null;
+    || $filters['subscriber'] !== null;
 ?>
 <section class="page-header">
     <div>
@@ -64,15 +64,6 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
         </select>
     </div>
 
-    <div class="field">
-        <label class="field__label" for="filter-out-of-print">Out of print</label>
-        <select class="select" id="filter-out-of-print" name="out_of_print">
-            <option value="">Any</option>
-            <option value="1"<?= $yesNo($filters['out_of_print'], 1) ?>>Yes</option>
-            <option value="0"<?= $yesNo($filters['out_of_print'], 0) ?>>No</option>
-        </select>
-    </div>
-
     <div class="filters__actions">
         <button class="btn btn-primary" type="submit">Apply</button>
         <?php if ($hasFilters): ?>
@@ -92,7 +83,6 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
         'publication' => $filters['publication'],
         'status' => $filters['status'],
         'subscriber' => $filters['subscriber'],
-        'out_of_print' => $filters['out_of_print'],
     ], static fn(mixed $value): bool => $value !== null && $value !== '');
     ?>
     <nav class="library-view-toggle" aria-label="Issue display">
@@ -117,51 +107,21 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
                     </span>
                     </a>
                     <a class="library-book__title library-book__title-link" href="<?= $e($issue['detail_url']) ?>"><?= $e($issue['title'] ?: $issue['issue_number']) ?></a>
-                    <span class="library-book__meta"><a class="library-book__publication" href="<?= $e($issue['publication_url']) ?>"><?= $e($issue['publication_name']) ?></a> · <?= $e($issue['date_label']) ?></span>
+                    <span class="library-book__meta">
+                        <a class="library-book__publication" href="<?= $e($issue['publication_url']) ?>"><?= $e($issue['publication_name']) ?></a>
+                        <?php if ((int) ($issue['is_subscriber'] ?? 0) === 1): ?>
+                            <span class="pub-tag pub-tag--subscriber">
+                                <svg class="pub-tag__seal" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.15 13.92 A2.45 2.45 0 0 1 17.23 17.23 A2.45 2.45 0 0 1 13.92 19.15 A2.45 2.45 0 0 1 10.08 19.15 A2.45 2.45 0 0 1 6.77 17.23 A2.45 2.45 0 0 1 4.85 13.92 A2.45 2.45 0 0 1 4.85 10.08 A2.45 2.45 0 0 1 6.77 6.77 A2.45 2.45 0 0 1 10.08 4.85 A2.45 2.45 0 0 1 13.92 4.85 A2.45 2.45 0 0 1 17.23 6.77 A2.45 2.45 0 0 1 19.15 10.08 A2.45 2.45 0 0 1 19.15 13.92 Z"/><path d="M8.3 12.3l2.7 2.7 4.9-5.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                Subscriber
+                            </span>
+                        <?php endif; ?>
+                        · <?= $e($issue['date_label']) ?>
+                    </span>
                     <span class="library-book__status-row">
                         <span class="badge badge--<?= $e($issue['status']) ?>"><?= $e($issue['status_label']) ?></span>
-                        <?php if ($issue['status'] !== 'unread'): ?>
-                            <button type="button" class="btn-mark-unread" data-issue-id="<?= (int) $issue['id'] ?>" aria-label="Mark as unread">Mark unread</button>
-                        <?php endif; ?>
                     </span>
                 </div>
             </li>
         <?php endforeach; ?>
     </ul>
 <?php endif; ?>
-
-<script>
-document.querySelectorAll('.btn-mark-unread').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-        const issueId = btn.dataset.issueId;
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
-        if (!csrf) return;
-
-        btn.disabled = true;
-        try {
-            const res = await fetch('api/reading-state.php', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Accept': 'application/json' },
-                body: new URLSearchParams({
-                    csrf_token: csrf,
-                    issue_id: issueId,
-                    action: 'status',
-                    status: 'unread',
-                }),
-            });
-            if (res.ok) {
-                const row = btn.closest('.library-book__status-row');
-                const badge = row?.querySelector('.badge');
-                if (badge) {
-                    badge.className = 'badge badge--unread';
-                    badge.textContent = 'Unread';
-                }
-                btn.remove();
-            }
-        } catch {
-            btn.disabled = false;
-        }
-    });
-});
-</script>

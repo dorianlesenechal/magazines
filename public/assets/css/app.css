@@ -921,6 +921,8 @@ button {
     justify-content: center;
     gap: 0;
     padding: var(--space-2);
+    width: 2.75rem;
+    height: 2.75rem;
   }
 
   html[data-sidebar="collapsed"] .app-nav-group,
@@ -939,6 +941,8 @@ button {
 
   html[data-sidebar="collapsed"] .app-nav-logout__button {
     justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
   }
 }
 
@@ -1108,6 +1112,13 @@ button {
   background: var(--hero-bg, var(--color-surface-raised));
   box-shadow: var(--shadow-card);
   color: var(--hero-ink, var(--color-label));
+  transition: transform var(--duration-base) var(--ease-standard),
+      box-shadow var(--duration-base) var(--ease-standard);
+}
+
+.new-issue__card:hover {
+  transform: scale(1.04);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2), 0 12px 32px rgba(0, 0, 0, 0.14);
 }
 
 .new-issue__cover {
@@ -1118,13 +1129,6 @@ button {
   border-radius: var(--radius-md);
   background: var(--color-fill);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15), 0 8px 24px rgba(0, 0, 0, 0.1);
-  transition: transform var(--duration-base) var(--ease-standard),
-      box-shadow var(--duration-base) var(--ease-standard);
-}
-
-.new-issue__card:hover .new-issue__cover {
-  transform: scale(1.04);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2), 0 12px 32px rgba(0, 0, 0, 0.14);
 }
 
 .new-issue__cover img,
@@ -1411,6 +1415,17 @@ button {
   object-fit: contain;
 }
 
+.issue-page__logo-link {
+  display: inline-block;
+  text-decoration: none;
+  color: inherit;
+  transition: opacity 0.15s ease;
+}
+
+.issue-page__logo-link:hover {
+  opacity: 0.7;
+}
+
 .issue-page__pub-name {
   font-size: var(--text-large-title);
   letter-spacing: -0.02em;
@@ -1507,6 +1522,54 @@ button {
 .issue-page__action-btn:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* Action buttons with integrated icons */
+
+.issue-page__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-separator);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-label);
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-standard),
+              border-color var(--duration-fast) var(--ease-standard),
+              opacity var(--duration-fast) var(--ease-standard);
+}
+
+.issue-page__btn:hover {
+  background: var(--color-fill-tertiary);
+  border-color: var(--color-separator);
+}
+
+.issue-page__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.issue-page__btn .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+}
+
+.issue-page__btn--primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.issue-page__btn--primary:hover {
+  background: var(--color-accent-hover, var(--color-accent));
+  border-color: var(--color-accent-hover, var(--color-accent));
+  opacity: 0.9;
 }
 
 /* Share panel */
@@ -1780,6 +1843,12 @@ button {
 .btn:disabled {
   cursor: not-allowed;
   opacity: 0.45;
+}
+
+.btn .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
 }
 
 .btn--secondary,
@@ -2622,42 +2691,49 @@ button {
 .viewer__thumbnails {
   position: fixed;
   z-index: 4;
-  top: 4.25rem;
-  bottom: env(safe-area-inset-bottom);
   left: 0;
+  right: 0;
+  bottom: env(safe-area-inset-bottom);
   display: flex;
-  width: min(15rem, 82vw);
   flex-direction: column;
-  border-right: 1px solid rgba(255, 255, 255, 0.16);
+  max-height: 10rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
   background: #1c1c1e;
   color: #fff;
-  box-shadow: 8px 0 24px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.32);
 }
 
 .viewer__thumbnails-title {
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   font-size: var(--text-subhead);
 }
 
 .viewer__thumbnail-list {
-  display: grid;
-  align-content: start;
+  display: flex;
   gap: var(--space-3);
-  overflow-y: auto;
-  padding: var(--space-3);
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: var(--space-2) var(--space-3);
 }
 
 .viewer-thumbnail {
   display: grid;
   justify-items: center;
   gap: var(--space-1);
-  padding: var(--space-2);
+  padding: var(--space-1);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: rgba(255, 255, 255, 0.75);
   font-size: var(--text-caption);
+  flex-shrink: 0;
+  min-width: 5rem;
+}
+
+.viewer-thumbnail canvas {
+  max-width: 100%;
+  height: auto;
 }
 
 .viewer-thumbnail:hover,
