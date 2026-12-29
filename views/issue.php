@@ -67,14 +67,12 @@ $coverUrl = !empty($issue['cover_url']) ? $issue['cover_url'] : null;
                     Read now
                 </a>
             </li>
-            <?php if ($issue['status'] !== 'unread'): ?>
             <li class="issue-page__action">
                 <button type="button" class="issue-page__btn" id="btn-toggle-status" data-issue-id="<?= (int) $issue['id'] ?>" data-current="<?= $e($issue['status']) ?>">
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                    <span id="btn-toggle-status-text"><?= $issue['status'] === 'read' ? 'Mark unread' : 'Mark as read' ?></span>
+                    <span id="btn-toggle-status-text"><?= $issue['status'] === 'unread' ? 'Mark as read' : 'Mark unread' ?></span>
                 </button>
             </li>
-            <?php endif; ?>
             <li class="issue-page__action">
                 <button type="button" class="issue-page__btn" id="btn-share">
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
