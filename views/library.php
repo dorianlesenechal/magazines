@@ -96,8 +96,7 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
     <ul class="kiosk-grid library-grid<?= $view === 'list' ? ' library-grid--list' : '' ?>" role="list">
         <?php foreach ($issues as $issue): ?>
             <li>
-                <div class="library-book">
-                    <a class="library-book__cover-link" href="<?= $e($issue['detail_url']) ?>" aria-label="Read <?= $e($issue['title'] ?: $issue['issue_number']) ?>">
+                <a class="library-book" href="<?= $e($issue['detail_url']) ?>">
                     <span class="library-book__cover">
                         <?php if (!empty($issue['cover_url'])): ?>
                             <img src="<?= $e($issue['cover_url']) ?>" alt="" loading="lazy">
@@ -105,22 +104,11 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
                             <span class="book-cover-placeholder" aria-hidden="true"><?= $e($issue['publication_name']) ?></span>
                         <?php endif; ?>
                     </span>
-                    </a>
-                    <a class="library-book__title library-book__title-link" href="<?= $e($issue['detail_url']) ?>"><?= $e($issue['title'] ?: $issue['issue_number']) ?></a>
                     <span class="library-book__meta">
                         <span class="library-book__publication"><?= $e($issue['publication_name']) ?></span>
-                        <?php if ((int) ($issue['is_subscriber'] ?? 0) === 1): ?>
-                            <span class="pub-tag pub-tag--subscriber">
-                                <svg class="pub-tag__seal" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.15 13.92 A2.45 2.45 0 0 1 17.23 17.23 A2.45 2.45 0 0 1 13.92 19.15 A2.45 2.45 0 0 1 10.08 19.15 A2.45 2.45 0 0 1 6.77 17.23 A2.45 2.45 0 0 1 4.85 13.92 A2.45 2.45 0 0 1 4.85 10.08 A2.45 2.45 0 0 1 6.77 6.77 A2.45 2.45 0 0 1 10.08 4.85 A2.45 2.45 0 0 1 13.92 4.85 A2.45 2.45 0 0 1 17.23 6.77 A2.45 2.45 0 0 1 19.15 10.08 A2.45 2.45 0 0 1 19.15 13.92 Z"/><path d="M8.3 12.3l2.7 2.7 4.9-5.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                Subscriber
-                            </span>
-                        <?php endif; ?>
                         · <?= $e($issue['date_label']) ?>
                     </span>
-                    <span class="library-book__status-row">
-                        <span class="badge badge--<?= $e($issue['status']) ?>"><?= $e($issue['status_label']) ?></span>
-                    </span>
-                </div>
+                </a>
             </li>
         <?php endforeach; ?>
     </ul>

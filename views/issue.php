@@ -4,6 +4,7 @@ declare(strict_types=1);
 /** @var array<string, mixed> $issue */
 /** @var array{data:string,mime:string}|null $logo */
 /** @var string $dateFull */
+/** @var bool $isAdmin */
 $e = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $baseUrl = defined('APP_BASE_URL')
     ? (string) APP_BASE_URL
@@ -14,6 +15,7 @@ $appUrl = static fn(string $path): string => $basePath . '/' . ltrim($path, '/')
 $title = $issue['title'] ?: $issue['issue_number'];
 $readerUrl = $appUrl('/viewer.php?id=' . (int) $issue['id']);
 $publicationUrl = $appUrl('/publication?id=' . (int) $issue['publication_id']);
+$editIssueUrl = $appUrl('/admin/issues.php?id=' . (int) $issue['id']);
 $coverUrl = !empty($issue['cover_url']) ? $issue['cover_url'] : null;
 ?>
 <div class="issue-page">
@@ -41,8 +43,8 @@ $coverUrl = !empty($issue['cover_url']) ? $issue['cover_url'] : null;
                     <h1 class="issue-page__pub-name"><?= $e($issue['publication_name']) ?></h1>
                 <?php endif; ?>
             </a>
+            <?php if ((int) $issue['is_subscriber'] === 1 || (int) $issue['is_out_of_print'] === 1): ?>
             <p class="issue-page__meta-line">
-                <?= $e(ucfirst((string) $issue['periodicity'])) ?>
                 <?php if ((int) $issue['is_subscriber'] === 1): ?>
                     <span class="pub-tag pub-tag--subscriber">
                         <svg class="pub-tag__seal" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.15 13.92 A2.45 2.45 0 0 1 17.23 17.23 A2.45 2.45 0 0 1 13.92 19.15 A2.45 2.45 0 0 1 10.08 19.15 A2.45 2.45 0 0 1 6.77 17.23 A2.45 2.45 0 0 1 4.85 13.92 A2.45 2.45 0 0 1 4.85 10.08 A2.45 2.45 0 0 1 6.77 6.77 A2.45 2.45 0 0 1 10.08 4.85 A2.45 2.45 0 0 1 13.92 4.85 A2.45 2.45 0 0 1 17.23 6.77 A2.45 2.45 0 0 1 19.15 10.08 A2.45 2.45 0 0 1 19.15 13.92 Z"/><path d="M8.3 12.3l2.7 2.7 4.9-5.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -53,6 +55,7 @@ $coverUrl = !empty($issue['cover_url']) ? $issue['cover_url'] : null;
                     <span class="pub-tag pub-tag--out-of-print">Out of print</span>
                 <?php endif; ?>
             </p>
+            <?php endif; ?>
         </div>
 
         <hr class="issue-page__separator">
@@ -71,9 +74,9 @@ $coverUrl = !empty($issue['cover_url']) ? $issue['cover_url'] : null;
                 </a>
             </li>
             <li class="issue-page__action">
-                <button type="button" class="issue-page__btn" id="btn-toggle-status" data-issue-id="<?= (int) $issue['id'] ?>" data-current="<?= $e($issue['status']) ?>">
+                <button type="button" class="issue-page__btn" id="btn-toggle-status" data-issue-id="<?= (int) $issue['id'] ?>" data-current="<?= $e($issue['status']) ?>" aria-pressed="<?= $issue['status'] === 'read' ? 'true' : 'false' ?>">
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                    <span id="btn-toggle-status-text"><?= $issue['status'] === 'unread' ? 'Mark as read' : 'Mark unread' ?></span>
+                    <span id="btn-toggle-status-text"><?= $issue['status'] === 'read' ? 'Mark unread' : 'Mark as read' ?></span>
                 </button>
             </li>
             <li class="issue-page__action">
@@ -98,7 +101,16 @@ $coverUrl = !empty($issue['cover_url']) ? $issue['cover_url'] : null;
             </div>
             <p class="hint" id="share-feedback" aria-live="polite"></p>
         </div>
+            <?php if (!empty($isAdmin)): ?>
+            <li class="issue-page__action">
+                <a class="issue-page__btn" href="<?= $e($editIssueUrl) ?>">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    Edit issue
+                </a>
+            </li>
+            <?php endif; ?>
         </ul>
+        <p class="hint" id="status-feedback" aria-live="polite" hidden></p>
 
         <div class="issue-page__status-bar">
             <span class="badge badge--<?= $e($issue['status']) ?>"><?= $e($issue['status_label']) ?></span>
@@ -112,13 +124,19 @@ $coverUrl = !empty($issue['cover_url']) ? $issue['cover_url'] : null;
 document.addEventListener('DOMContentLoaded', () => {
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
     const issueId = '<?= (int) $issue['id'] ?>';
-    const endpoint = 'api/reading-state.php';
+    const endpoint = '<?= $e($appUrl('/api/reading-state.php')) ?>';
 
     const toggleBtn = document.getElementById('btn-toggle-status');
     if (toggleBtn && csrf) {
         toggleBtn.addEventListener('click', async () => {
             const current = toggleBtn.dataset.current;
             const next = current === 'read' ? 'unread' : 'read';
+            const feedback = document.getElementById('status-feedback');
+            const showStatusError = (message) => {
+                if (!feedback) return;
+                feedback.textContent = message;
+                feedback.hidden = false;
+            };
             toggleBtn.disabled = true;
             try {
                 const res = await fetch(endpoint, {
@@ -132,10 +150,21 @@ document.addEventListener('DOMContentLoaded', () => {
                         statusText.textContent = next === 'read' ? 'Mark unread' : 'Mark as read';
                     }
                     toggleBtn.dataset.current = next;
+                    toggleBtn.setAttribute('aria-pressed', String(next === 'read'));
                     const badge = document.querySelector('.issue-page__status-bar .badge');
                     if (badge) { badge.className = 'badge badge--' + next; badge.textContent = next === 'read' ? 'Read' : 'Unread'; }
+                    if (feedback) { feedback.hidden = true; feedback.textContent = ''; }
+                } else {
+                    let message = 'Could not update the reading status. Please try again.';
+                    try {
+                        const data = await res.json();
+                        if (data && typeof data.error === 'string') message = data.error;
+                    } catch { /* non-JSON error body */ }
+                    showStatusError(message);
                 }
-            } catch { /* keep enabled */ }
+            } catch {
+                showStatusError('Network error. Please try again.');
+            }
             toggleBtn.disabled = false;
         });
     }

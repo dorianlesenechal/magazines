@@ -64,4 +64,5 @@ return View::render('issue', [
     'issue' => $issue,
     'logo' => $logo,
     'dateFull' => $dateFull,
+    'isAdmin' => (string) ($user['role'] ?? '') === Auth::ROLE_ADMIN,
 ]);

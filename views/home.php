@@ -57,21 +57,17 @@ $cover = static function (array $issue) use ($e): string {
 };
 // Card for the "Continue reading" and "Recent issues" grids: the same
 // library-book card the Library page uses, so every list stays consistent.
+// Like the "New issues" carousel card, an issue card shows exactly three
+// facts — cover, publication name and date — and the whole card links to
+// the issue detail.
 $issueCard = static function (array $issue) use ($e, $cover): string {
-    $title = (string) ($issue['title'] ?: $issue['issue_number']);
-
-    return '<div class="library-book">'
-        . '<a class="library-book__cover-link" href="' . $e($issue['detail_url']) . '" aria-label="Read ' . $e($title) . '">'
+    return '<a class="library-book" href="' . $e($issue['detail_url']) . '">'
         . '<span class="library-book__cover">' . $cover($issue) . '</span>'
-        . '</a>'
-        . '<a class="library-book__title library-book__title-link" href="' . $e($issue['detail_url']) . '">' . $e($title) . '</a>'
         . '<span class="library-book__meta">'
         . '<span class="library-book__publication">' . $e($issue['publication_name']) . '</span>'
-        . ((int) ($issue['is_subscriber'] ?? 0) === 1 ? ' <span class="pub-tag pub-tag--subscriber"><svg class="pub-tag__seal" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.15 13.92 A2.45 2.45 0 0 1 17.23 17.23 A2.45 2.45 0 0 1 13.92 19.15 A2.45 2.45 0 0 1 10.08 19.15 A2.45 2.45 0 0 1 6.77 17.23 A2.45 2.45 0 0 1 4.85 13.92 A2.45 2.45 0 0 1 4.85 10.08 A2.45 2.45 0 0 1 6.77 6.77 A2.45 2.45 0 0 1 10.08 4.85 A2.45 2.45 0 0 1 13.92 4.85 A2.45 2.45 0 0 1 17.23 6.77 A2.45 2.45 0 0 1 19.15 10.08 A2.45 2.45 0 0 1 19.15 13.92 Z"/><path d="M8.3 12.3l2.7 2.7 4.9-5.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Subscriber</span>' : '')
         . ' · ' . $e($issue['date_label'])
         . '</span>'
-        . '<span class="badge badge--' . $e($issue['status']) . '">' . $e($issue['status_label']) . '</span>'
-        . '</div>';
+        . '</a>';
 };
 ?>
 <div class="home-library">

@@ -436,6 +436,41 @@ export function createReader(config) {
         }
     });
 
+    // ---------- Touch swipe navigation ----------
+    // Swipe left/right on the stage to turn pages. The gesture is only
+    // counted when the browser did not take the pointer over for native
+    // scrolling (which fires pointercancel): in the default fit modes the
+    // spread fits the stage, so a horizontal drag is never consumed and
+    // always reaches this handler; when zoomed in the stage scrolls and
+    // panning wins — the toolbar turns pages there. Mouse input is ignored
+    // on purpose: click-drag should never flip pages. A second pointer
+    // mid-gesture means a multi-touch gesture (e.g. pinch), not a swipe.
+    const SWIPE_MIN_DISTANCE = 40;
+    let swipe = null;
+
+    stage.addEventListener('pointerdown', (event) => {
+        if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+        if (swipe !== null) {
+            swipe = null;
+            return;
+        }
+        swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    });
+
+    stage.addEventListener('pointercancel', () => {
+        swipe = null;
+    });
+
+    stage.addEventListener('pointerup', (event) => {
+        if (swipe === null || event.pointerId !== swipe.id) return;
+        const dx = event.clientX - swipe.x;
+        const dy = event.clientY - swipe.y;
+        swipe = null;
+        if (Math.abs(dx) < SWIPE_MIN_DISTANCE) return;
+        if (Math.abs(dx) <= Math.abs(dy)) return; // vertical-ish drag, not a turn
+        goToSpread(view.spreadIndex + (dx < 0 ? 1 : -1));
+    });
+
     // Re-fit on viewport resize when in a fit mode.
     let resizeFrame = null;
     window.addEventListener('resize', () => {

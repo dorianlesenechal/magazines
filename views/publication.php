@@ -75,9 +75,10 @@ $e = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QU
                                     <span class="book-cover-placeholder" aria-hidden="true"><?= $e($publication['name']) ?></span>
                                 <?php endif; ?>
                             </span>
-                            <span class="library-book__title"><?= $e($issue['title'] ?: $issue['issue_number']) ?></span>
-                            <span class="library-book__meta"><?= $e($issue['issue_number']) ?> · <?= $e($issue['date_label']) ?></span>
-                            <span class="badge badge--<?= $e($issue['status']) ?>"><?= $e($issue['status_label']) ?></span>
+                            <span class="library-book__meta">
+                                <span class="library-book__publication"><?= $e($issue['publication_name']) ?></span>
+                                · <?= $e($issue['date_label']) ?>
+                            </span>
                         </a>
                     </li>
                 <?php endforeach; ?>

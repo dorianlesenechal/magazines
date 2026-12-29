@@ -55,13 +55,13 @@ final class ViewTest extends TestCase
             $makeIssue(53, 'Archive issue', '2026-11-01', '11/2026'),
         ];
 
+        // One carousel card carries a cover so the inline cover-url custom
+        // property is exercised; the rest fall back to placeholders.
+        $issues[0]['cover_url'] = '/cover.php?issue=43';
+
         $output = View::render('home', [
             'issues' => $issues,
             'continueIssues' => [$continueIssue],
-            'heroTints' => [
-                ['background' => 'linear-gradient(165deg, rgb(12, 34, 56) 0%, rgb(98, 112, 134) 100%)', 'ink' => 'light'],
-                null, null, null, null, null, null, null, null, null,
-            ],
         ], false);
 
         // The label follows the newest issue's freshness and pluralises with
@@ -73,10 +73,9 @@ final class ViewTest extends TestCase
         foreach ([43, 44, 45, 46, 53] as $id) {
             self::assertStringContainsString('href="/viewer.php?id=' . $id . '"', $output);
         }
-        // Only the first card borrows its sampled cover gradient.
-        self::assertStringContainsString('--hero-bg: linear-gradient(165deg, rgb(12, 34, 56) 0%, rgb(98, 112, 134) 100%)', $output);
-        self::assertStringContainsString('--hero-ink: #ffffff', $output);
-        self::assertSame(1, substr_count($output, 'style="--hero-bg'));
+        // Only the card with a cover gets the inline cover-url style.
+        self::assertStringContainsString('--cover-url: url(/cover.php?issue=43)', $output);
+        self::assertSame(1, substr_count($output, '--cover-url: url('));
         // Continue reading keeps the in-progress issue.
         self::assertStringContainsString('Continue reading', $output);
         self::assertStringContainsString('href="/viewer.php?id=42"', $output);
@@ -135,6 +134,7 @@ final class ViewTest extends TestCase
             'logo' => null,
             'issues' => [[
                 'detail_url' => '/viewer.php?id=12',
+                'publication_name' => 'Monthly Review',
                 'cover_url' => null,
                 'title' => 'Winter issue',
                 'issue_number' => '42',
@@ -148,6 +148,10 @@ final class ViewTest extends TestCase
         self::assertStringContainsString('Subscriber', $output);
         self::assertStringContainsString('Available issues', $output);
         self::assertStringContainsString('href="/viewer.php?id=12"', $output);
-        self::assertStringContainsString('Winter issue', $output);
+        // Issue cards show the cover, publication name and date — the same
+        // three facts as every other issue card — not the issue title.
+        self::assertStringContainsString('<span class="library-book__publication">Monthly Review</span>', $output);
+        self::assertStringContainsString('12/2026', $output);
+        self::assertStringNotContainsString('Winter issue', $output);
     }
 }

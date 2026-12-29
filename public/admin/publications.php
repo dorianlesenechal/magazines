@@ -165,7 +165,6 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                     <tr>
                         <th scope="col"><span class="visually-hidden">Logo</span></th>
                         <th scope="col">Name</th>
-                        <th scope="col">Periodicity</th>
                         <th scope="col">Flags</th>
                     </tr>
                     </thead>
@@ -183,7 +182,6 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                                 </span>
                             </td>
                             <td><a href="<?= e('../publication?id=' . (int) $pub['id']) ?>"><?= e($pub['name']) ?></a></td>
-                            <td><?= e(ucfirst((string) $pub['periodicity'])) ?></td>
                             <td>
                                 <?php if ((int) $pub['is_subscriber'] === 1 || (int) $pub['is_out_of_print'] === 1): ?>
                                     <div class="pub-tag-row">
@@ -221,7 +219,6 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                                 <?= e($pub['name']) ?>
                             </a>
                         </h2>
-                        <p class="publication-card__periodicity"><?= e(ucfirst((string) $pub['periodicity'])) ?></p>
                         <?php if ((int) $pub['is_subscriber'] === 1 || (int) $pub['is_out_of_print'] === 1): ?>
                             <p class="publication-card__flags">
                                 <?php if ((int) $pub['is_subscriber'] === 1): ?>
