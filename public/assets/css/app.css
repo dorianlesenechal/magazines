@@ -86,13 +86,15 @@
   --text-title-1: 1.75rem;       /* 28px */
   --text-large-title: 2.125rem;  /* 34px */
 
-  /* Weight scale: regular text uses 400, titles and emphasis use 600.
-     Both self-hosted fonts are variable (Inter 100-900, Source Serif 4
-     200-900), so every weight in range renders without synthesis. */
+  /* Weight scale: regular text uses 400, titles and emphasis use 600, and
+     page titles (.page-title) use 800. Both self-hosted fonts are variable
+     (Inter 100-900, Source Serif 4 200-900), so every weight in range
+     renders without synthesis. */
   --weight-regular: 400;
   --weight-medium: 400;
   --weight-semibold: 600;
   --weight-bold: 600;
+  --weight-extrabold: 800;
 
   --leading-tight: 1.2;
   --leading-normal: 1.4;
@@ -506,6 +508,7 @@ button {
 
 .page-title {
   font-size: clamp(var(--text-title-1), 3vw, var(--text-large-title));
+  font-weight: var(--weight-extrabold);
   letter-spacing: -0.035em;
   line-height: 1.1;
 }
@@ -1139,10 +1142,26 @@ button {
   z-index: 0;
 }
 
-/* The "Continue reading" row uses plain cards: the blurred cover tint
-   that sits behind "New issues" cards is removed here. */
+/* The "Continue reading" row uses smaller, plain cards: slides are 75% of
+   the "New issues" size (clamp(12rem, 60vw, 16rem) × 0.75), with no card
+   surface, shadow or the blurred cover tint that sits behind "New issues"
+   cards — just the cover and its meta text. The hover scale is kept as
+   the affordance. */
+.new-issue--continue .new-issue__grid > li {
+  inline-size: clamp(9rem, 45vw, 12rem);
+}
+
+.new-issue--continue .new-issue__card {
+  background: none;
+  box-shadow: none;
+}
+
 .new-issue--continue .new-issue__card::before {
   content: none;
+}
+
+.new-issue--continue .new-issue__card:hover {
+  box-shadow: none;
 }
 
 .new-issue__card:hover {
@@ -1224,8 +1243,10 @@ button {
   font-size: var(--text-subhead);
 }
 
+/* Columns are capped at 12rem — the widest the 75% "Continue reading"
+   slides get — so these cards never outgrow them on narrow screens. */
 .library-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 12rem));
   gap: var(--space-6) var(--space-5);
 }
 
@@ -2246,7 +2267,7 @@ button {
 
 @media (max-width: 600px) {
   .library-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 12rem));
     gap: var(--space-4) var(--space-3);
   }
 
@@ -2265,7 +2286,7 @@ button {
 
 @media (max-width: 420px) {
   .library-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 12rem));
   }
 }
 

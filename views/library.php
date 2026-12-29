@@ -23,7 +23,6 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
 ?>
 <section class="page-header">
     <div>
-        <p class="eyebrow">Your collection</p>
         <h1 class="page-title">Library</h1>
     </div>
     <span class="library-count"><?= count($issues) ?> issues</span>
