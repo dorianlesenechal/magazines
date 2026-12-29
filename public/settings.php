@@ -503,6 +503,14 @@ Layout::head('Settings');
         <button type="submit" class="btn btn-primary">Save settings</button>
     </form>
 </section>
+
+<footer class="settings-admin-footer">
+    <?php if ($installedVersion !== ''): ?>
+        <span>LS.eu Newsstand <?= $h($installedVersion) ?></span>
+    <?php else: ?>
+        <span>LS.eu Newsstand</span>
+    <?php endif; ?>
+</footer>
 <?php endif; ?>
 
 <script>

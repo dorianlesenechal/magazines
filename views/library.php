@@ -118,9 +118,50 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
                     </a>
                     <a class="library-book__title library-book__title-link" href="<?= $e($issue['detail_url']) ?>"><?= $e($issue['title'] ?: $issue['issue_number']) ?></a>
                     <span class="library-book__meta"><a class="library-book__publication" href="<?= $e($issue['publication_url']) ?>"><?= $e($issue['publication_name']) ?></a> · <?= $e($issue['date_label']) ?></span>
-                    <span class="badge badge--<?= $e($issue['status']) ?>"><?= $e($issue['status_label']) ?></span>
+                    <span class="library-book__status-row">
+                        <span class="badge badge--<?= $e($issue['status']) ?>"><?= $e($issue['status_label']) ?></span>
+                        <?php if ($issue['status'] !== 'unread'): ?>
+                            <button type="button" class="btn-mark-unread" data-issue-id="<?= (int) $issue['id'] ?>" aria-label="Mark as unread">Mark unread</button>
+                        <?php endif; ?>
+                    </span>
                 </div>
             </li>
         <?php endforeach; ?>
     </ul>
 <?php endif; ?>
+
+<script>
+document.querySelectorAll('.btn-mark-unread').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+        const issueId = btn.dataset.issueId;
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
+        if (!csrf) return;
+
+        btn.disabled = true;
+        try {
+            const res = await fetch('api/reading-state.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' },
+                body: new URLSearchParams({
+                    csrf_token: csrf,
+                    issue_id: issueId,
+                    action: 'status',
+                    status: 'unread',
+                }),
+            });
+            if (res.ok) {
+                const row = btn.closest('.library-book__status-row');
+                const badge = row?.querySelector('.badge');
+                if (badge) {
+                    badge.className = 'badge badge--unread';
+                    badge.textContent = 'Unread';
+                }
+                btn.remove();
+            }
+        } catch {
+            btn.disabled = false;
+        }
+    });
+});
+</script>

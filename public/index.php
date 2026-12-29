@@ -144,7 +144,8 @@ function decorate_issue(array $row): array
         ? (new DateTimeImmutable((string) $row['issue_date']))->format('m/Y')
         : (new DateTimeImmutable((string) $row['issue_date']))->format('j M Y');
     $row['cover_url'] = !empty($row['has_cover']) ? app_url('/cover.php?issue=' . $id) : null;
-    $row['detail_url'] = app_url('/viewer.php?id=' . $id);
+    $row['detail_url'] = app_url('/issue?id=' . $id);
+    $row['reader_url'] = app_url('/viewer.php?id=' . $id);
 
     return $row;
 }
@@ -241,6 +242,8 @@ $router->get('/library', $libraryPage);
 $router->get('/library.php', $libraryPage);
 $publicationPage = static fn(): string => require APP_ROOT . '/public/publication.php';
 $router->get('/publication', $publicationPage);
+$issuePage = static fn(): string => require APP_ROOT . '/public/issue.php';
+$router->get('/issue', $issuePage);
 
 // Compute the request path relative to the base path from APP_BASE_URL.
 $basePath = rtrim((string) (parse_url((string) env('APP_BASE_URL', ''), PHP_URL_PATH) ?: ''), '/');

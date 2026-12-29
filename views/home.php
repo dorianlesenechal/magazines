@@ -19,9 +19,16 @@ $continueReading = $continueIssues ?? array_values(array_filter(
     $issues,
     static fn(array $issue): bool => $issue['status'] === 'in_progress'
 ));
+// Issues currently in progress are shown only in the "Continue reading"
+// section; exclude them from the new-issues carousel and recent-issues grid
+// so they never appear twice on the home page.
+$browseableIssues = array_values(array_filter(
+    $issues,
+    static fn(array $issue): bool => $issue['status'] !== 'in_progress'
+));
 // Up to ten cards fill the "new issue" carousel; the rest become card grids.
-$newIssues = array_slice($issues, 0, 10);
-$recentIssues = array_slice($issues, 10);
+$newIssues = array_slice($browseableIssues, 0, 10);
+$recentIssues = array_slice($browseableIssues, 10);
 $heroTints = $heroTints ?? [];
 
 // The row reads as "new issue(s)" while the newest cover is fresh; otherwise
