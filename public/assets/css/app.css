@@ -1040,9 +1040,8 @@ button {
 }
 
 /* Apple News style "new issue" carousel: up to ten cover cards in a
-   horizontal scroll-snap track, each tinted with the average colour sampled
-   from its own cover (the home page sets --hero-bg / --hero-ink inline; the
-   fallbacks keep the plain surface look when no colour could be sampled). */
+   horizontal scroll-snap track. Each card carries a soft glow — its own
+   cover, blurred — painted by a ::before layer behind the content. */
 .new-issue {
   display: grid;
   gap: var(--space-3);
@@ -1054,13 +1053,6 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-}
-
-.new-issue__label {
-  margin: 0;
-  color: var(--color-label-secondary);
-  font-size: var(--text-title-3);
-  font-weight: var(--weight-semibold);
 }
 
 .new-issue__nav {
@@ -1094,8 +1086,12 @@ button {
 .new-issue__grid {
   display: flex;
   gap: var(--space-4);
-  margin: 0;
-  padding: var(--space-4) var(--space-1);
+  /* Shadows are clipped by the scroll container's padding edge, so the
+     track carries extra room for them (hover shadow reaches ~3.5rem below
+     plus the 4% scale growth). Negative margins cancel the extra padding
+     out, keeping the surrounding layout exactly where it was. */
+  padding: 3.5rem var(--space-1) 4.25rem;
+  margin: -2.5rem 0 -3.25rem;
   overflow-x: auto;
   overflow-y: visible;
   scroll-snap-type: x mandatory;
@@ -2517,6 +2513,81 @@ button {
   background: var(--color-surface);
   color: var(--color-label);
   box-shadow: var(--shadow-card);
+}
+
+/* Three-dot overflow menu: on narrow screens the reader relocates the
+   "Mark read" and "Share issue" controls in here when they no longer fit on
+   one toolbar row (viewer.js moves the real elements, so no ids duplicate). */
+.viewer-overflow {
+  position: relative;
+  margin-left: auto;
+}
+
+.viewer-overflow__menu {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  display: grid;
+  gap: 2px;
+  min-width: min(16rem, calc(100vw - 2rem));
+  padding: var(--space-2);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-md);
+  background: #2c2c2e;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* Relocated controls read as flat items in the dark panel. */
+.viewer-overflow__menu .btn {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: #fff;
+  font-size: var(--text-subhead);
+  font-weight: var(--weight-medium);
+  text-align: left;
+}
+
+.viewer-overflow__menu .btn:hover,
+.viewer-overflow__menu .btn:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.viewer-overflow__menu .viewer-share {
+  width: 100%;
+}
+
+.viewer-overflow__menu .viewer-share summary {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: #fff;
+}
+
+.viewer-overflow__menu .viewer-share summary:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* Inside the menu the share form expands in place instead of dropping off
+   the toolbar edge. */
+.viewer-overflow__menu .viewer-share__form {
+  position: static;
+  width: 100%;
+  margin-top: var(--space-2);
 }
 
 .viewer-share-result {

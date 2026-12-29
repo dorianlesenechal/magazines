@@ -144,3 +144,93 @@ document.addEventListener('visibilitychange', () => {
         saveProgressNow(view, true);
     }
 });
+
+// ---------- Mobile overflow menu ----------
+// On narrow screens the "Mark read" and "Share issue" actions can outgrow a
+// single toolbar row. When they do, both are relocated — the real elements,
+// not clones, so the listeners above keep working and no ids are duplicated —
+// into a three-dot menu; when there is room again they return to their
+// original spots. Fit is measured against the controls row, which carries
+// the mark-read button on mobile.
+const controlsRow = document.querySelector('.viewer__controls');
+const overflow = document.getElementById('viewer-overflow');
+const overflowMenu = document.getElementById('viewer-overflow-menu');
+const shareDetails = document.querySelector('.viewer-share');
+const mobileQuery = window.matchMedia('(max-width: 720px)');
+
+let statusButtonWidth = 0; // cached while the button sits in the controls row
+
+const isCollapsed = () => !overflow.hidden;
+
+function columnGap() {
+    return parseFloat(getComputedStyle(controlsRow).columnGap) || 0;
+}
+
+function cacheStatusWidth() {
+    if (btnStatus.parentElement === controlsRow) statusButtonWidth = btnStatus.offsetWidth;
+}
+
+/** Combined width of the controls row's current children. */
+function childrenWidth() {
+    let width = 0;
+    for (const child of controlsRow.children) width += child.offsetWidth;
+    return width;
+}
+
+/** True when the controls row, mark-read included, exceeds one line. */
+function expandedOverflows() {
+    const width = childrenWidth() + columnGap() * (controlsRow.children.length - 1);
+    return width > controlsRow.clientWidth;
+}
+
+/** True when restoring mark-read to the controls row would still overflow. */
+function collapsedWouldOverflow() {
+    const width = childrenWidth() + statusButtonWidth
+        + columnGap() * controlsRow.children.length; // one extra gap for it
+    return width > controlsRow.clientWidth;
+}
+
+function setCollapsed(collapsed) {
+    if (collapsed === isCollapsed()) return;
+    if (collapsed) {
+        cacheStatusWidth();
+        overflowMenu.append(btnStatus, shareDetails);
+        overflow.hidden = false;
+    } else {
+        overflow.open = false;
+        controlsRow.append(btnStatus);
+        controlsRow.insertAdjacentElement('afterend', shareDetails);
+        overflow.hidden = true;
+        cacheStatusWidth();
+    }
+}
+
+function syncOverflow() {
+    if (!mobileQuery.matches) {
+        setCollapsed(false);
+        return;
+    }
+    if (isCollapsed()) {
+        if (!collapsedWouldOverflow()) setCollapsed(false);
+    } else if (expandedOverflows()) {
+        setCollapsed(true);
+    }
+    cacheStatusWidth();
+}
+
+mobileQuery.addEventListener('change', syncOverflow);
+new ResizeObserver(syncOverflow).observe(controlsRow);
+syncOverflow();
+
+// Keep the menu out of the way: close it after an action, on outside clicks
+// and on Escape (same pattern as the admin issue menu).
+btnStatus.addEventListener('click', () => { overflow.open = false; });
+document.addEventListener('click', (event) => {
+    if (overflow.open && !overflow.contains(event.target)) overflow.open = false;
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && overflow.open) {
+        overflow.open = false;
+        overflow.querySelector('summary')?.focus();
+    }
+});

@@ -164,6 +164,16 @@ $endpoint  = $basePath . '/api/reading-state.php';
                 <p class="hint">Anyone with the link can read this issue without signing in.</p>
             </form>
         </details>
+
+        <!-- Mobile overflow: when the read/share actions no longer fit on one
+             toolbar row, viewer.js relocates them behind this three-dot
+             trigger (the real elements, so their listeners survive). -->
+        <details class="viewer-overflow" id="viewer-overflow" hidden>
+            <summary class="btn btn--icon" aria-label="More actions">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
+            </summary>
+            <div class="viewer-overflow__menu" id="viewer-overflow-menu"></div>
+        </details>
     </header>
 
     <aside class="viewer__thumbnails" id="page-thumbnails" aria-label="Issue pages" hidden>

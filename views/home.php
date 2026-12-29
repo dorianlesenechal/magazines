@@ -83,7 +83,7 @@ $issueCard = static function (array $issue) use ($e, $cover): string {
     <?php else: ?>
         <section class="new-issue" aria-labelledby="new-issue-heading">
             <div class="new-issue__head">
-                <h2 class="new-issue__label" id="new-issue-heading"><?= $e($newIssueLabel) ?></h2>
+                <h2 class="page-title" id="new-issue-heading"><?= $e($newIssueLabel) ?></h2>
                 <div class="new-issue__nav">
                     <button type="button" class="new-issue__nav-btn" data-carousel-prev aria-label="Previous issues">
                         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
