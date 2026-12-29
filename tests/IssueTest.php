@@ -40,8 +40,18 @@ final class IssueTest extends TestCase
         self::assertSame('Monthly Review - 12/2026', Issues::defaultTitle('Monthly Review', '2026-12-01', 'monthly'));
     }
 
-    public function testDefaultTitleUsesTheFullDateForIrregularIssues(): void
+    public function testDefaultTitleUsesDayLevelDatesForWeeklyIssues(): void
     {
-        self::assertSame('Weekly Mag - 17 Mar 2026', Issues::defaultTitle('Weekly Mag', '2026-03-17', 'weekly'));
+        self::assertSame('Weekly Mag - 17/03/2026', Issues::defaultTitle('Weekly Mag', '2026-03-17', 'weekly'));
+    }
+
+    public function testDateLabelMatchesPeriodicityGranularity(): void
+    {
+        self::assertSame('17/03/2026', Issues::dateLabel('2026-03-17', 'daily'));
+        self::assertSame('17/03/2026', Issues::dateLabel('2026-03-17', 'weekly'));
+        self::assertSame('03/2026', Issues::dateLabel('2026-03-01', 'monthly'));
+        self::assertSame('03/2026', Issues::dateLabel('2026-03-01', 'quarterly'));
+        self::assertSame('2026', Issues::dateLabel('2026-03-17', 'yearly'));
+        self::assertSame('17/03/2026', Issues::dateLabel('2026-03-17', 'irregular'));
     }
 }

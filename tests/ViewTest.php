@@ -87,12 +87,11 @@ final class ViewTest extends TestCase
         self::assertStringNotContainsString('Want to read', $output);
     }
 
-    public function testLibraryPublicationNameLinksToPublicationDetails(): void
+    public function testLibraryPublicationNameIsPlainText(): void
     {
         $output = View::render('library', [
             'issues' => [[
                 'detail_url' => '/viewer.php?id=12',
-                'publication_url' => '/publication?id=7',
                 'publication_name' => 'Monthly Review',
                 'publication_id' => 7,
                 'cover_url' => null,
@@ -113,8 +112,13 @@ final class ViewTest extends TestCase
             ],
         ], false);
 
-        self::assertStringContainsString('href="/publication?id=7"', $output);
-        self::assertStringContainsString('Monthly Review', $output);
+        // The publication name is plain text on the card: the link to the
+        // publication lives on the issue detail view, not here.
+        self::assertStringContainsString(
+            '<span class="library-book__publication">Monthly Review</span>',
+            $output
+        );
+        self::assertStringNotContainsString('/publication?id=7', $output);
     }
 
     public function testPublicationPageShowsMetadataAndItsAvailableIssues(): void

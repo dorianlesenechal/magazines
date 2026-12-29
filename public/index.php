@@ -136,13 +136,7 @@ function decorate_issue(array $row): array
     $row['id'] = $id;
     $row['status'] = $status;
     $row['status_label'] = ISSUE_STATUS_LABELS[$status] ?? ISSUE_STATUS_LABELS['unread'];
-    $publicationId = filter_var($row['publication_id'] ?? null, FILTER_VALIDATE_INT);
-    $row['publication_url'] = $publicationId !== false && $publicationId > 0
-        ? app_url('/publication?id=' . $publicationId)
-        : null;
-    $row['date_label'] = ($row['periodicity'] ?? null) === 'monthly'
-        ? (new DateTimeImmutable((string) $row['issue_date']))->format('m/Y')
-        : (new DateTimeImmutable((string) $row['issue_date']))->format('j M Y');
+    $row['date_label'] = Issues::dateLabel((string) $row['issue_date'], (string) ($row['periodicity'] ?? ''));
     $row['cover_url'] = !empty($row['has_cover']) ? app_url('/cover.php?issue=' . $id) : null;
     $row['detail_url'] = app_url('/issue?id=' . $id);
     $row['reader_url'] = app_url('/viewer.php?id=' . $id);

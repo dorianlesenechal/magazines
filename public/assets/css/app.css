@@ -875,16 +875,20 @@ button {
    button flips data-sidebar="collapsed" on <html>; sidebar.js keeps the
    state and syncs the accessible attributes. */
 @media (min-width: 900px) {
-  /* Mirrors .app-nav-link geometry exactly (same padding, full-width stretch,
-     left-aligned icon) so the toggle icon lines up with the nav icons. */
+  /* A 2.75rem disc — the same footprint as the collapsed nav links — so the
+     hover zone is a circle around the icon rather than a full-width bar.
+     Expanded it sits flush with the nav links' left edge; the collapsed
+     sidebar's align-items: center places it in the middle of the rail. */
   .app-nav-collapse {
     display: flex;
+    flex: none;
     align-items: center;
-    justify-content: flex-start;
-    min-height: 2.75rem;
-    padding: var(--space-2) var(--space-3);
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
     border: 0;
-    border-radius: var(--radius-md);
+    border-radius: 50%;
     background: none;
     color: var(--color-label-secondary);
     cursor: pointer;
@@ -933,15 +937,6 @@ button {
 
   html[data-sidebar="collapsed"] .app-nav-submenu {
     display: none;
-  }
-
-  /* Center the toggle in the rail exactly like the collapsed nav links. */
-  html[data-sidebar="collapsed"] .app-nav-collapse {
-    align-self: center;
-    justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    padding: var(--space-2);
   }
 
   html[data-sidebar="collapsed"] .app-nav-logout {
@@ -1326,16 +1321,9 @@ button {
   white-space: nowrap;
 }
 
-.library-book__publication {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--color-label-tertiary);
-  text-underline-offset: 2px;
-}
-
-.library-book__publication:hover {
-  color: var(--color-label);
-}
+/* The publication name on issue cards is plain text, not a link: the cards
+   link to the issue detail only, and the publication link lives on that
+   detail view. The span inherits the meta row's secondary label colour. */
 
 .library-book__status-row {
   display: flex;
@@ -1476,7 +1464,7 @@ button {
 
 .issue-page__actions {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1602,11 +1590,12 @@ button {
 
 /* Share panel */
 
+/* Sits at the end of the action list, so the list gap ties it to the share
+   button above; the info column's gap provides the space below it. */
 .issue-page__share-panel {
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);
-  margin-bottom: var(--space-4);
   border: 1px solid var(--color-separator);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -2620,7 +2609,8 @@ button {
 
 .viewer__pub {
   color: rgba(255, 255, 255, 0.62);
-  font-size: var(--text-footnote);
+  font-size: var(--text-subhead);
+  font-weight: var(--weight-semibold);
 }
 
 .viewer__pub:hover {
@@ -2630,8 +2620,11 @@ button {
 }
 
 .viewer__issue {
-  font-size: var(--text-subhead);
-  font-weight: var(--weight-semibold);
+  /* One step above the 600 weight tokens: this is the reader's main title
+     on the black toolbar, and both self-hosted variable fonts render 700
+     without synthesis. */
+  font-size: var(--text-title-3);
+  font-weight: 700;
 }
 
 .viewer__controls {
@@ -2676,6 +2669,10 @@ button {
   align-items: flex-start;
   justify-content: center;
   overflow: auto;
+  /* The stage padding is the visible gap band between the pages and the
+     toolbar/navbar. It is deliberately uniform — the same 16px on every
+     viewport — so that gap reads identically everywhere; reader-core.js
+     measures it via getComputedStyle rather than assuming a constant. */
   padding: var(--space-4);
   overscroll-behavior: contain;
 }
@@ -3021,10 +3018,6 @@ button {
 
   .viewer__controls .btn {
     min-height: 2.75rem;
-  }
-
-  .viewer__stage {
-    padding: var(--space-2);
   }
 
   .viewer-share {

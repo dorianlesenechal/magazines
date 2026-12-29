@@ -98,6 +98,7 @@ $coverUrl = !empty($issue['cover_url']) ? $issue['cover_url'] : null;
             </div>
             <p class="hint" id="share-feedback" aria-live="polite"></p>
         </div>
+        </ul>
 
         <div class="issue-page__status-bar">
             <span class="badge badge--<?= $e($issue['status']) ?>"><?= $e($issue['status_label']) ?></span>
@@ -178,4 +179,3 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 </script>
-        </ul>

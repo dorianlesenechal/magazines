@@ -108,7 +108,7 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
                     </a>
                     <a class="library-book__title library-book__title-link" href="<?= $e($issue['detail_url']) ?>"><?= $e($issue['title'] ?: $issue['issue_number']) ?></a>
                     <span class="library-book__meta">
-                        <a class="library-book__publication" href="<?= $e($issue['publication_url']) ?>"><?= $e($issue['publication_name']) ?></a>
+                        <span class="library-book__publication"><?= $e($issue['publication_name']) ?></span>
                         <?php if ((int) ($issue['is_subscriber'] ?? 0) === 1): ?>
                             <span class="pub-tag pub-tag--subscriber">
                                 <svg class="pub-tag__seal" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.15 13.92 A2.45 2.45 0 0 1 17.23 17.23 A2.45 2.45 0 0 1 13.92 19.15 A2.45 2.45 0 0 1 10.08 19.15 A2.45 2.45 0 0 1 6.77 17.23 A2.45 2.45 0 0 1 4.85 13.92 A2.45 2.45 0 0 1 4.85 10.08 A2.45 2.45 0 0 1 6.77 6.77 A2.45 2.45 0 0 1 10.08 4.85 A2.45 2.45 0 0 1 13.92 4.85 A2.45 2.45 0 0 1 17.23 6.77 A2.45 2.45 0 0 1 19.15 10.08 A2.45 2.45 0 0 1 19.15 13.92 Z"/><path d="M8.3 12.3l2.7 2.7 4.9-5.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>

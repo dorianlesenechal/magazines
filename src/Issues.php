@@ -197,16 +197,31 @@ final class Issues
     }
 
     /**
-     * Default title for issues without a custom one: "Publication - MM/YYYY"
-     * for monthly issues, "Publication - 17 Mar 2026" otherwise — the same
+     * Date label for an issue, matched to the publication's periodicity:
+     * day-level (29/12/2026) for daily, weekly and irregular issues,
+     * month-level (12/2026) for monthly and quarterly, year-level (2026)
+     * for yearly. Used for the issue cards' date labels and the default
+     * titles, so the two never drift apart.
+     */
+    public static function dateLabel(string $issueDate, string $periodicity): string
+    {
+        $format = match ($periodicity) {
+            'monthly', 'quarterly' => 'm/Y',
+            'yearly' => 'Y',
+            default => 'd/m/Y',
+        };
+
+        return (new DateTimeImmutable($issueDate))->format($format);
+    }
+
+    /**
+     * Default title for issues without a custom one: "Publication - 12/2026"
+     * for monthly issues, "Publication - 17/03/2026" otherwise — the same
      * date labels the reader shows everywhere.
      */
     public static function defaultTitle(string $publicationName, string $issueDate, string $periodicity): string
     {
-        $date = new DateTimeImmutable($issueDate);
-        $label = $periodicity === 'monthly' ? $date->format('m/Y') : $date->format('j M Y');
-
-        return $publicationName . ' - ' . $label;
+        return $publicationName . ' - ' . self::dateLabel($issueDate, $periodicity);
     }
 
     private static function storageDir(): string

@@ -226,6 +226,26 @@ export function createReader(config) {
     }
 
     /**
+     * The stage's content box. clientWidth/clientHeight include padding, so
+     * subtract the real computed padding instead of a hardcoded constant: a
+     * stale constant overshoots when the stage padding differs from what was
+     * assumed, and fit-to-page then leaves dead space between the page and
+     * the navbar.
+     * @returns {{width: number, height: number}}
+     */
+    function stageContentBox() {
+        const styles = window.getComputedStyle(stage);
+        return {
+            width: Math.max(1, stage.clientWidth
+                - parseFloat(styles.paddingLeft)
+                - parseFloat(styles.paddingRight)),
+            height: Math.max(1, stage.clientHeight
+                - parseFloat(styles.paddingTop)
+                - parseFloat(styles.paddingBottom)),
+        };
+    }
+
+    /**
      * Compute the render scale shared by every page of the current spread.
      * @param {Array<{width: number, height: number}>} baseViewports
      * @returns {number}
@@ -233,16 +253,14 @@ export function createReader(config) {
     function computeSpreadScale(baseViewports) {
         const totalWidth = baseViewports.reduce((sum, base) => sum + base.width, 0)
             + SPREAD_GAP * Math.max(0, baseViewports.length - 1);
+        const content = stageContentBox();
         if (view.fitWidth) {
-            const available = Math.max(1, stage.clientWidth - 32);
-            return available / totalWidth;
+            return content.width / totalWidth;
         }
         if (view.fitPage) {
             // Whole spread visible: limited by whichever dimension is tighter.
-            const availableWidth = Math.max(1, stage.clientWidth - 32);
-            const availableHeight = Math.max(1, stage.clientHeight - 32);
             const tallest = Math.max(...baseViewports.map((base) => base.height));
-            return Math.min(availableWidth / totalWidth, availableHeight / tallest);
+            return Math.min(content.width / totalWidth, content.height / tallest);
         }
         return view.zoom;
     }
