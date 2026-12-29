@@ -1085,8 +1085,9 @@ button {
   display: flex;
   gap: var(--space-4);
   margin: 0;
-  padding: var(--space-1);
+  padding: var(--space-4) var(--space-1);
   overflow-x: auto;
+  overflow-y: visible;
   scroll-snap-type: x mandatory;
   scroll-padding-inline: var(--space-1);
   list-style: none;
@@ -1107,18 +1108,31 @@ button {
   display: grid;
   height: 100%;
   gap: var(--space-2);
-  padding: var(--space-2);
+  padding: var(--space-3);
   border-radius: var(--radius-lg);
   background: var(--hero-bg, var(--color-surface-raised));
   box-shadow: var(--shadow-card);
   color: var(--hero-ink, var(--color-label));
   transition: transform var(--duration-base) var(--ease-standard),
       box-shadow var(--duration-base) var(--ease-standard);
+  position: relative;
+  isolation: isolate;
+}
+
+.new-issue__card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  filter: blur(20px) saturate(1.2);
+  opacity: 0.6;
+  z-index: -1;
 }
 
 .new-issue__card:hover {
   transform: scale(1.04);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2), 0 12px 32px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.25), 0 16px 40px rgba(0, 0, 0, 0.18);
 }
 
 .new-issue__cover {
