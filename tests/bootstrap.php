@@ -49,3 +49,4 @@ require_once $root . '/src/Issues.php';
 require_once $root . '/src/IssueShares.php';
 require_once $root . '/src/Router.php';
 require_once $root . '/src/View.php';
+require_once $root . '/src/Images.php';

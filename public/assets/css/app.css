@@ -1045,7 +1045,13 @@ button {
 
 .new-issue__head {
   display: flex;
-  align-items: center;
+  /* flex-start, not center: the carousel arrows are 2.75rem tall — taller
+     than the heading's line box (.page-title runs line-height 1.1) — so
+     centring would push the heading down and make the home page's first
+     content sit lower under the navbar than on every other page, whose
+     first element starts exactly at the app-main padding edge. Top-aligned,
+     the heading's box does too; the arrows keep their 44px touch targets. */
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
 }
@@ -1179,7 +1185,8 @@ button {
   text-decoration: underline;
 }
 
-/* Card grids ("Continue reading", "Recent issues"), Apple News style. */
+/* Card grid ("Recent issues"), Apple News style. The "Continue reading"
+   row is a carousel like "New issues" (see .new-issue above), not a grid. */
 .home-section {
   margin: 0 0 var(--space-10);
 }
@@ -1250,10 +1257,6 @@ button {
   border-radius: var(--radius-sm);
 }
 
-.library-grid--list .library-book__meta {
-  white-space: normal;
-}
-
 /* Issue card shared by the home grids, the Library and the publication
    page: cover, publication name and date — the same facts as the New
    issues carousel card. The whole card is the link to the issue detail. */
@@ -1287,17 +1290,25 @@ button {
   object-fit: cover;
 }
 
+/* Publication name in bold primary colour, shown in full (long names wrap),
+   with the date below it in a muted grey — the same two-line meta the New
+   issues carousel card uses. The name is plain text, not a link: the cards
+   link to the issue detail only, and the publication link lives on that
+   detail view. */
 .library-book__meta {
-  overflow: hidden;
-  color: var(--color-label-secondary);
-  font-size: var(--text-footnote);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: grid;
+  gap: var(--space-1);
 }
 
-/* The publication name on issue cards is plain text, not a link: the cards
-   link to the issue detail only, and the publication link lives on that
-   detail view. The span inherits the meta row's secondary label colour. */
+.library-book__publication {
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.02em;
+}
+
+.library-book__date {
+  color: color-mix(in srgb, currentColor 60%, transparent);
+  font-size: var(--text-footnote);
+}
 
 .btn-mark-unread {
   padding: 0.2rem 0.5rem;
@@ -1983,7 +1994,8 @@ button {
   resize: vertical;
 }
 
-.admin-page table {
+.admin-page table,
+.settings-section table {
   width: 100%;
   border-collapse: collapse;
   background: var(--color-surface);
@@ -1991,23 +2003,33 @@ button {
 }
 
 .admin-page th,
-.admin-page td {
+.admin-page td,
+.settings-section th,
+.settings-section td {
   padding: var(--space-3);
   border-bottom: 1px solid var(--color-separator);
   text-align: left;
   vertical-align: top;
 }
 
-.admin-page th {
+.admin-page th,
+.settings-section th {
   color: var(--color-label-secondary);
   font-size: var(--text-footnote);
   font-weight: var(--weight-semibold);
 }
 
-.admin-page .table-wrap {
+.admin-page .table-wrap,
+.settings-section .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--color-separator);
   border-radius: var(--radius-md);
+}
+
+/* Role select inside a settings table cell: keep it inline with its button. */
+.settings-section td .select {
+  width: auto;
+  min-height: 2.25rem;
 }
 
 /* Make publication names bold in table views for better visibility */
@@ -2214,12 +2236,43 @@ button {
   background: var(--color-fill);
 }
 
+/* Destructive "Delete issue" button: trash icon, red text on white by day.
+   The pair inverts at night (white on red), like the filled buttons
+   (--color-button-bg/text). The tinted border keeps the white chip legible
+   on the white popup; the hover tint mixes toward the text colour so it
+   lightens in both themes. */
 .issue-menu__item--danger {
-  color: var(--color-destructive);
+  --menu-danger-bg: #ffffff;
+  --menu-danger-fg: var(--color-destructive);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--color-destructive) 35%, transparent);
+  background: var(--menu-danger-bg);
+  color: var(--menu-danger-fg);
+  font-weight: var(--weight-semibold);
+}
+
+.issue-menu__item--danger .icon {
+  inline-size: 1rem;
+  block-size: 1rem;
 }
 
 .issue-menu__item--danger:hover {
-  background: color-mix(in srgb, var(--color-destructive) 10%, transparent);
+  background: color-mix(in srgb, var(--menu-danger-fg) 10%, var(--menu-danger-bg));
+}
+
+/* Night mode inverts the destructive button: white text on red. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .issue-menu__item--danger {
+    --menu-danger-bg: var(--color-destructive);
+    --menu-danger-fg: #ffffff;
+  }
+}
+
+:root[data-theme="dark"] .issue-menu__item--danger {
+  --menu-danger-bg: var(--color-destructive);
+  --menu-danger-fg: #ffffff;
 }
 
 /* MM/YYYY month/year selects used when editing monthly issues. */
@@ -2976,7 +3029,30 @@ button {
     min-width: 0;
   }
 
-  .viewer__controls {
+  /* Single-line reader toolbar: back button, truncating title, icon
+     controls and the three-dot trigger all share one row. viewer.js moves
+     the mark-read and share controls into the trigger's menu whenever they
+     no longer fit on that row; the controls row then wraps internally only
+     on viewports too narrow for the icons even after the collapse. Scoped
+     to .viewer-page so the public share reader keeps its own layout. */
+  .viewer-page .viewer__toolbar {
+    flex-wrap: nowrap;
+  }
+
+  .viewer-page .viewer__title {
+    flex: 1 1 auto;
+  }
+
+  /* Truncate the two title lines instead of wrapping onto extra rows. */
+  .viewer-page .viewer__pub,
+  .viewer-page .viewer__issue {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The share reader keeps its centred second-row controls on mobile. */
+  .share-page .viewer__controls {
     width: 100%;
     justify-content: center;
     padding-top: var(--space-1);
@@ -2985,10 +3061,6 @@ button {
 
   .viewer__controls .btn {
     min-height: 2.75rem;
-  }
-
-  .viewer-share {
-    margin-left: auto;
   }
 }
 

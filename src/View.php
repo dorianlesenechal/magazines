@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/Csrf.php';
+
 /**
  * Template rendering, output escaping, URL helper, CSRF helpers and session flash messages.
  */
@@ -17,24 +19,28 @@ function e(mixed $value): string
 
 /**
  * Builds an application URL from APP_BASE_URL and a path.
+ *
+ * Reads APP_BASE_URL from the environment directly (server environment
+ * first, then the process environment) so the helper also works outside
+ * the front controller — the test bootstrap and CLI entry points do not
+ * define the front controller's env() function.
  */
 function url(string $path = '/'): string
 {
-    $base = rtrim((string) (parse_url((string) env('APP_BASE_URL', ''), PHP_URL_PATH) ?: ''), '/');
+    $configured = $_ENV['APP_BASE_URL'] ?? getenv('APP_BASE_URL');
+    $base = rtrim((string) (parse_url((string) ($configured === false ? '' : $configured), PHP_URL_PATH) ?: ''), '/');
 
     return $base . '/' . ltrim($path, '/');
 }
 
 /**
  * Returns the session CSRF token, creating it on first use.
+ * Delegates to the Csrf class so the csrf-token meta tag, the hidden form
+ * fields and the JSON API endpoints all share the one session token.
  */
 function csrf_token(): string
 {
-    if (!isset($_SESSION['_csrf']) || !is_string($_SESSION['_csrf']) || $_SESSION['_csrf'] === '') {
-        $_SESSION['_csrf'] = bin2hex(random_bytes(32));
-    }
-
-    return $_SESSION['_csrf'];
+    return Csrf::token();
 }
 
 /**
@@ -42,9 +48,7 @@ function csrf_token(): string
  */
 function csrf_verify(string $token): bool
 {
-    $expected = $_SESSION['_csrf'] ?? '';
-
-    return is_string($expected) && $expected !== '' && hash_equals($expected, $token);
+    return Csrf::verify($token);
 }
 
 /**

@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $logo = null;
         try {
-            $logo = Images::fromUpload($_FILES['logo'] ?? null);
+            $logo = Images::fromUpload($_FILES['logo'] ?? null, true);
         } catch (RuntimeException $e) {
             $errors['logo'] = $e->getMessage();
         }
@@ -311,9 +311,9 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
                              alt="Current logo" class="publication-logo-preview">
                     </p>
                 <?php endif; ?>
-                <input type="file" id="logo" name="logo" accept="image/jpeg,image/png,image/webp"
+                <input type="file" id="logo" name="logo" accept="image/jpeg,image/png,image/webp,image/svg+xml"
                        <?= isset($errors['logo']) ? 'aria-invalid="true"' : '' ?>>
-                <small>JPEG, PNG or WebP, up to 5 MB. Resized to 400 px wide, stored at 150 KB maximum.<?= $isEdit ? ' Leave empty to keep the current logo.' : '' ?></small>
+                <small>JPEG, PNG, WebP or SVG, up to 5 MB. Raster logos are resized to 400 px wide and stored at 150 KB maximum; SVG logos are kept as vectors up to 256 KB.<?= $isEdit ? ' Leave empty to keep the current logo.' : '' ?></small>
                 <?php if (isset($errors['logo'])): ?>
                     <p class="field-error"><?= e($errors['logo']) ?></p>
                 <?php endif; ?>

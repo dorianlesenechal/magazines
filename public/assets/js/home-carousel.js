@@ -1,10 +1,14 @@
-// "New issue" carousel on the home page: the arrow buttons scroll the
-// horizontal snap track by one card and disable themselves at either end.
-const grid = document.querySelector('[data-new-issue-carousel]');
+// Home page carousels ("New issues" and "Continue reading"): every
+// [data-issue-carousel] section owns one horizontal snap track
+// ([data-carousel-track]) whose arrow buttons scroll it by one card and
+// disable themselves at either end. The buttons are looked up inside their
+// own section, so any number of carousels can share the page.
+document.querySelectorAll('[data-issue-carousel]').forEach((section) => {
+    const grid = section.querySelector('[data-carousel-track]');
+    if (!grid) return;
 
-if (grid) {
-    const prev = document.querySelector('[data-carousel-prev]');
-    const next = document.querySelector('[data-carousel-next]');
+    const prev = section.querySelector('[data-carousel-prev]');
+    const next = section.querySelector('[data-carousel-next]');
 
     const stepSize = () => {
         const card = grid.querySelector('li');
@@ -25,4 +29,4 @@ if (grid) {
         window.addEventListener('resize', updateButtons);
         updateButtons();
     }
-}
+});

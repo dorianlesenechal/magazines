@@ -12,16 +12,20 @@ $flash = $_SESSION['user_settings_flash'] ?? $_SESSION['flash'] ?? null;
 unset($_SESSION['user_settings_flash'], $_SESSION['flash']);
 
 $adminActions = ['save', 'save_mail', 'test_mail', 'check_updates', 'install_update'];
+$userActions = ['user_create', 'user_role', 'user_delete', 'user_reset_password'];
 
-// Tab state: admin actions and the ?tab=admin query land on Administration.
+// Tab state: admin actions and the ?tab=admin query land on Administration,
+// user-management actions and ?tab=users on Users (both admin-only).
 $tab = 'general';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : 'save';
-    if (in_array($action, $adminActions, true)) {
+    if (in_array($action, $userActions, true)) {
+        $tab = 'users';
+    } elseif (in_array($action, $adminActions, true)) {
         $tab = 'admin';
     }
-} elseif ($isAdmin && ($_GET['tab'] ?? '') === 'admin') {
-    $tab = 'admin';
+} elseif ($isAdmin && in_array($_GET['tab'] ?? '', ['admin', 'users'], true)) {
+    $tab = (string) ($_GET['tab'] ?? '');
 }
 
 $errors = [];
@@ -47,9 +51,143 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit('Invalid request. Please reload the page and try again.');
     }
 
-    if (in_array($action, $adminActions, true) && !$isAdmin) {
+    if ((in_array($action, $adminActions, true) || in_array($action, $userActions, true)) && !$isAdmin) {
         http_response_code(403);
         exit('Forbidden.');
+    }
+
+    // User management (Users tab) — moved from admin/users.php. Every handler
+    // flashes and redirects (Post/Redirect/Get), so the generic catch blocks
+    // below never see these actions.
+    if (in_array($action, $userActions, true)) {
+        $userRedirect = static function (string $type, string $text): never {
+            $_SESSION['flash'] = ['type' => $type, 'text' => $text];
+            header('Location: settings.php?tab=users');
+            exit;
+        };
+        $userPdo = Db::pdo();
+        $myId = (int) $user['id'];
+        $targetId = filter_var($_POST['user_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+        if ($action === 'user_create') {
+            $username = trim((string) ($_POST['username'] ?? ''));
+            $email = trim((string) ($_POST['email'] ?? ''));
+            $password = (string) ($_POST['password'] ?? '');
+            $role = (string) ($_POST['role'] ?? 'user');
+
+            if (!preg_match('/^[A-Za-z0-9_.-]{3,32}$/', $username)) {
+                $userRedirect('error', 'Username must be 3-32 characters: letters, digits, dot, dash or underscore.');
+            }
+            if (strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                $userRedirect('error', 'Enter a valid email address.');
+            }
+            if (strlen($password) < Auth::minPasswordLength() || strlen($password) > Auth::maxPasswordBytes()) {
+                $userRedirect('error', sprintf(
+                    'Password must be between %d and %d characters.',
+                    Auth::minPasswordLength(),
+                    Auth::maxPasswordBytes()
+                ));
+            }
+            if (!in_array($role, ['admin', 'user'], true)) {
+                $userRedirect('error', 'Invalid role.');
+            }
+
+            $check = $userPdo->prepare('SELECT id FROM users WHERE username = ? LIMIT 1');
+            $check->execute([$username]);
+            if ($check->fetch() !== false) {
+                $userRedirect('error', 'That username is already taken.');
+            }
+
+            try {
+                $stmt = $userPdo->prepare(
+                    'INSERT INTO users (username, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, NOW())'
+                );
+                $stmt->execute([$username, $email, password_hash($password, PASSWORD_DEFAULT), $role]);
+            } catch (PDOException $e) {
+                if ($e->getCode() === '23000') {
+                    $userRedirect('error', 'That email address is already registered.');
+                }
+                app_log_throwable($e);
+                $userRedirect('error', 'The user could not be created. Please try again.');
+            }
+            $userRedirect('success', 'User created.');
+        }
+
+        if ($targetId === false || $targetId === null) {
+            $userRedirect('error', 'Invalid user.');
+        }
+        $targetId = (int) $targetId;
+
+        if ($action === 'user_role') {
+            $role = (string) ($_POST['role'] ?? '');
+            if (!in_array($role, ['admin', 'user'], true)) {
+                $userRedirect('error', 'Invalid role.');
+            }
+            if ($targetId === $myId) {
+                $userRedirect('error', 'You cannot change your own role.');
+            }
+
+            $stmt = $userPdo->prepare('UPDATE users SET role = ? WHERE id = ?');
+            $stmt->execute([$role, $targetId]);
+            $userRedirect('success', 'Role updated.');
+        }
+
+        if ($action === 'user_delete') {
+            if ($targetId === $myId) {
+                $userRedirect('error', 'You cannot delete your own account.');
+            }
+
+            try {
+                $userPdo->beginTransaction();
+                $userPdo->prepare('DELETE FROM user_issue_state WHERE user_id = ?')->execute([$targetId]);
+                $userPdo->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$targetId]);
+                $userPdo->prepare('DELETE FROM reset_requests WHERE user_id = ?')->execute([$targetId]);
+                $userPdo->prepare('DELETE FROM users WHERE id = ?')->execute([$targetId]);
+                $userPdo->commit();
+            } catch (Throwable $e) {
+                if ($userPdo->inTransaction()) {
+                    $userPdo->rollBack();
+                }
+                app_log_throwable($e);
+                $userRedirect('error', 'The user could not be deleted. Please try again.');
+            }
+            $userRedirect('success', 'User deleted.');
+        }
+
+        if ($action === 'user_reset_password') {
+            $password = (string) ($_POST['password'] ?? '');
+            $confirm = (string) ($_POST['password_confirm'] ?? '');
+
+            if (strlen($password) < Auth::minPasswordLength() || strlen($password) > Auth::maxPasswordBytes()) {
+                $userRedirect('error', sprintf(
+                    'Password must be between %d and %d characters.',
+                    Auth::minPasswordLength(),
+                    Auth::maxPasswordBytes()
+                ));
+            }
+            if (!hash_equals($password, $confirm)) {
+                $userRedirect('error', 'The passwords do not match.');
+            }
+
+            try {
+                $userPdo->beginTransaction();
+                $userPdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?')
+                    ->execute([password_hash($password, PASSWORD_DEFAULT), $targetId]);
+                // Invalidate any outstanding reset tokens for this user.
+                $userPdo->prepare('UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL')
+                    ->execute([$targetId]);
+                $userPdo->commit();
+            } catch (Throwable $e) {
+                if ($userPdo->inTransaction()) {
+                    $userPdo->rollBack();
+                }
+                app_log_throwable($e);
+                $userRedirect('error', 'The password could not be reset. Please try again.');
+            }
+            $userRedirect('success', 'Password reset.');
+        }
+
+        $userRedirect('error', 'Unknown action.');
     }
 
     try {
@@ -249,6 +387,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $shares = IssueShares::allForUser((int) $user['id']);
+$myId = (int) $user['id'];
+$users = [];
+if ($tab === 'users') {
+    $users = Db::pdo()->query('SELECT id, username, email, role, created_at FROM users ORDER BY created_at DESC, id DESC')
+        ->fetchAll(PDO::FETCH_ASSOC);
+}
 $h = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $latestRelease = $_SESSION['github_latest_release'] ?? null;
 $installedVersion = Settings::get('github_installed_version', '');
@@ -267,6 +411,8 @@ Layout::head('Settings');
     <?php if ($isAdmin): ?>
         <a class="settings-tab<?= $tab === 'admin' ? ' is-active' : '' ?>"
            href="settings.php?tab=admin"<?= $tab === 'admin' ? ' aria-current="page"' : '' ?>>Administration</a>
+        <a class="settings-tab<?= $tab === 'users' ? ' is-active' : '' ?>"
+           href="settings.php?tab=users"<?= $tab === 'users' ? ' aria-current="page"' : '' ?>>Users</a>
     <?php endif; ?>
 </nav>
 
@@ -375,6 +521,114 @@ Layout::head('Settings');
         <button type="submit" class="btn btn-danger">Log out</button>
     </form>
 </section>
+<?php elseif ($tab === 'users'): ?>
+<section class="settings-section" aria-labelledby="create-user-heading">
+    <h2 id="create-user-heading">Create user</h2>
+    <p class="settings-help">Create accounts, change roles, reset passwords, or remove access.</p>
+    <form method="post" action="settings.php" novalidate autocomplete="off">
+        <?= Csrf::field() ?>
+        <input type="hidden" name="action" value="user_create">
+
+        <div class="field">
+            <label class="field__label" for="new_username">Username</label>
+            <input type="text" id="new_username" name="username" value="" maxlength="32" required>
+        </div>
+        <div class="field">
+            <label class="field__label" for="new_email">Email</label>
+            <input type="email" id="new_email" name="email" value="" maxlength="254" required>
+        </div>
+        <div class="field">
+            <label class="field__label" for="new_password">Password (min. <?= Auth::minPasswordLength() ?> characters)</label>
+            <input type="password" id="new_password" name="password" value=""
+                   minlength="<?= Auth::minPasswordLength() ?>" maxlength="<?= Auth::maxPasswordBytes() ?>"
+                   autocomplete="new-password" required>
+        </div>
+        <div class="field">
+            <label class="field__label" for="new_role">Role</label>
+            <select class="select" id="new_role" name="role">
+                <option value="user">User</option>
+                <option value="admin">Admin</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Create user</button>
+    </form>
+</section>
+
+<section class="settings-section" aria-labelledby="all-users-heading">
+    <h2 id="all-users-heading">All users</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Username</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Created</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php foreach ($users as $u): ?>
+                <?php $isMe = (int) $u['id'] === $myId; ?>
+                <tr>
+                    <td><?= $h($u['username']) ?><?= $isMe ? ' <span class="badge">You</span>' : '' ?></td>
+                    <td><?= $h($u['email']) ?></td>
+                    <td>
+                        <form method="post" action="settings.php">
+                            <?= Csrf::field() ?>
+                            <input type="hidden" name="action" value="user_role">
+                            <input type="hidden" name="user_id" value="<?= (int) $u['id'] ?>">
+                            <label class="visually-hidden" for="role-<?= (int) $u['id'] ?>">Role for <?= $h($u['username']) ?></label>
+                            <select class="select" id="role-<?= (int) $u['id'] ?>" name="role" <?= $isMe ? 'disabled' : '' ?>>
+                                <option value="user" <?= $u['role'] === 'user' ? 'selected' : '' ?>>User</option>
+                                <option value="admin" <?= $u['role'] === 'admin' ? 'selected' : '' ?>>Admin</option>
+                            </select>
+                            <?php if (!$isMe): ?>
+                                <button type="submit" class="btn btn-small">Save</button>
+                            <?php endif; ?>
+                        </form>
+                    </td>
+                    <td><?= $h($u['created_at']) ?></td>
+                    <td>
+                        <details>
+                            <summary>Reset password</summary>
+                            <form method="post" action="settings.php" autocomplete="off" novalidate>
+                                <?= Csrf::field() ?>
+                                <input type="hidden" name="action" value="user_reset_password">
+                                <input type="hidden" name="user_id" value="<?= (int) $u['id'] ?>">
+                                <div class="field">
+                                    <label class="field__label" for="pw-<?= (int) $u['id'] ?>">New password</label>
+                                    <input type="password" id="pw-<?= (int) $u['id'] ?>" name="password"
+                                           value="" minlength="<?= Auth::minPasswordLength() ?>"
+                                           maxlength="<?= Auth::maxPasswordBytes() ?>" autocomplete="new-password" required>
+                                </div>
+                                <div class="field">
+                                    <label class="field__label" for="pwc-<?= (int) $u['id'] ?>">Confirm password</label>
+                                    <input type="password" id="pwc-<?= (int) $u['id'] ?>" name="password_confirm"
+                                           value="" minlength="<?= Auth::minPasswordLength() ?>"
+                                           maxlength="<?= Auth::maxPasswordBytes() ?>" autocomplete="new-password" required>
+                                </div>
+                                <button type="submit" class="btn btn-small">Set new password</button>
+                            </form>
+                        </details>
+
+                        <?php if (!$isMe): ?>
+                            <form method="post" action="settings.php"
+                                  onsubmit="return confirm('Delete this user permanently?');">
+                                <?= Csrf::field() ?>
+                                <input type="hidden" name="action" value="user_delete">
+                                <input type="hidden" name="user_id" value="<?= (int) $u['id'] ?>">
+                                <button type="submit" class="btn btn-small btn-danger">Delete</button>
+                            </form>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
+
 <?php else: ?><section class="settings-section" aria-labelledby="mail-heading">
     <h2 id="mail-heading">Email (SMTP)</h2>
     <p class="settings-help">
@@ -474,12 +728,6 @@ Layout::head('Settings');
         <input type="hidden" name="action" value="check_updates">
         <button type="submit" class="btn btn--secondary">Check for updates</button>
     </form>
-</section>
-
-<section class="settings-section" aria-labelledby="users-heading">
-    <h2 id="users-heading">Users</h2>
-    <p class="settings-help">Create accounts, change roles, reset passwords, or remove access.</p>
-    <a class="btn btn--secondary" href="admin/users.php">Open user management</a>
 </section>
 
 <section class="settings-section" aria-labelledby="general-settings-heading">

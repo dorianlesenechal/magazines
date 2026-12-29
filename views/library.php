@@ -106,7 +106,7 @@ $hasFilters = $filters['publication'] !== null || $filters['status'] !== ''
                     </span>
                     <span class="library-book__meta">
                         <span class="library-book__publication"><?= $e($issue['publication_name']) ?></span>
-                        · <?= $e($issue['date_label']) ?>
+                        <span class="library-book__date"><?= $e($issue['date_label']) ?></span>
                     </span>
                 </a>
             </li>

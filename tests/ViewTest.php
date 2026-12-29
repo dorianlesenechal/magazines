@@ -11,7 +11,6 @@ final class ViewTest extends TestCase
         $output = View::render('home', ['issues' => []], false);
 
         self::assertStringContainsString('No issues yet.', $output);
-        self::assertStringContainsString('Browse library', $output);
     }
 
     public function testHomeSeparatesActiveReadingFromNewIssues(): void
@@ -67,17 +66,20 @@ final class ViewTest extends TestCase
         // The label follows the newest issue's freshness and pluralises with
         // the number of issues in the row.
         self::assertStringContainsString('New issues', $output);
-        // The ten newest issues render as compact cards in the carousel.
+        // The ten newest issues render as compact cards in the carousel;
+        // the Continue reading card below uses the same card style.
         self::assertStringContainsString('new-issue__grid', $output);
-        self::assertSame(10, substr_count($output, 'class="new-issue__card"'));
+        self::assertSame(11, substr_count($output, 'class="new-issue__card"'));
         foreach ([43, 44, 45, 46, 53] as $id) {
             self::assertStringContainsString('href="/viewer.php?id=' . $id . '"', $output);
         }
         // Only the card with a cover gets the inline cover-url style.
         self::assertStringContainsString('--cover-url: url(/cover.php?issue=43)', $output);
         self::assertSame(1, substr_count($output, '--cover-url: url('));
-        // Continue reading keeps the in-progress issue.
+        // Continue reading keeps the in-progress issue, in the same
+        // carousel style as the new issues (its own head and track).
         self::assertStringContainsString('Continue reading', $output);
+        self::assertSame(2, substr_count($output, 'data-carousel-track'));
         self::assertStringContainsString('href="/viewer.php?id=42"', $output);
         self::assertStringContainsString('12/2026', $output);
         // Issues beyond the carousel are listed as story rows.

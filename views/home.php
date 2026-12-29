@@ -2,8 +2,9 @@
 declare(strict_types=1);
 
 /**
- * Home: an Apple News style "new issue" card carousel followed by card grids
- * for the current reading and recent issues. Expects: $issues (list of
+ * Home: Apple News style card carousels — the newest issues, then the
+ * issues currently being read — followed by a card grid for recent issues.
+ * Expects: $issues (list of
  * decorated issue rows, newest first). Optional: $continueIssues and
  * $heroTints (list index-aligned with the first issues; each entry is null
  * or ["background" => a ready-to-use CSS background value such as a
@@ -55,19 +56,51 @@ $cover = static function (array $issue) use ($e): string {
     return '<span class="book-cover-placeholder" aria-hidden="true">'
         . '<span>' . $e($issue['publication_name']) . '</span></span>';
 };
-// Card for the "Continue reading" and "Recent issues" grids: the same
-// library-book card the Library page uses, so every list stays consistent.
-// Like the "New issues" carousel card, an issue card shows exactly three
-// facts — cover, publication name and date — and the whole card links to
-// the issue detail.
+// Card for the "Recent issues" grid: the same library-book card the
+// Library page uses, so every list stays consistent. Like the carousel
+// card, it shows exactly three facts — cover, publication name and date —
+// and the whole card links to the issue detail.
 $issueCard = static function (array $issue) use ($e, $cover): string {
     return '<a class="library-book" href="' . $e($issue['detail_url']) . '">'
         . '<span class="library-book__cover">' . $cover($issue) . '</span>'
         . '<span class="library-book__meta">'
         . '<span class="library-book__publication">' . $e($issue['publication_name']) . '</span>'
-        . ' · ' . $e($issue['date_label'])
+        . '<span class="library-book__date">' . $e($issue['date_label']) . '</span>'
         . '</span>'
         . '</a>';
+};
+
+// Card for the "Continue reading" carousel: the markup the "New issues"
+// carousel renders inline — cover with its blurred cover tint behind,
+// publication name and date below.
+$carouselCard = static function (array $issue) use ($e, $cover): string {
+    $coverStyle = !empty($issue['cover_url'])
+        ? ' style="--cover-url: url(' . $e($issue['cover_url']) . ');"'
+        : '';
+
+    return '<a class="new-issue__card" href="' . $e($issue['detail_url']) . '"' . $coverStyle . '>'
+        . '<span class="new-issue__cover">' . $cover($issue) . '</span>'
+        . '<span class="new-issue__meta">'
+        . '<span class="new-issue__publication">' . $e($issue['publication_name']) . '</span>'
+        . '<span class="new-issue__date">' . $e($issue['date_label']) . '</span>'
+        . '</span>'
+        . '</a>';
+};
+
+// Head for the "Continue reading" carousel: the same large section title
+// with prev/next arrows that the "New issues" row renders inline.
+$carouselHead = static function (string $headingId, string $label) use ($e): string {
+    return '<div class="new-issue__head">'
+        . '<h2 class="page-title" id="' . $e($headingId) . '">' . $e($label) . '</h2>'
+        . '<div class="new-issue__nav">'
+        . '<button type="button" class="new-issue__nav-btn" data-carousel-prev aria-label="Previous issues">'
+        . '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>'
+        . '</button>'
+        . '<button type="button" class="new-issue__nav-btn" data-carousel-next aria-label="Next issues">'
+        . '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6 6-6"/></svg>'
+        . '</button>'
+        . '</div>'
+        . '</div>';
 };
 ?>
 <div class="home-library">
@@ -77,7 +110,7 @@ $issueCard = static function (array $issue) use ($e, $cover): string {
             <p>No issues yet.</p>
         </div>
     <?php else: ?>
-        <section class="new-issue" aria-labelledby="new-issue-heading">
+        <section class="new-issue" data-issue-carousel aria-labelledby="new-issue-heading">
             <div class="new-issue__head">
                 <h2 class="page-title" id="new-issue-heading"><?= $e($newIssueLabel) ?></h2>
                 <div class="new-issue__nav">
@@ -89,7 +122,7 @@ $issueCard = static function (array $issue) use ($e, $cover): string {
                     </button>
                 </div>
             </div>
-            <ul class="new-issue__grid" role="list" data-new-issue-carousel>
+            <ul class="new-issue__grid" role="list" data-carousel-track>
                 <?php foreach ($newIssues as $index => $issue): ?>
                     <?php $coverStyle = !empty($issue['cover_url']) ? '--cover-url: url(' . $e($issue['cover_url']) . ');' : ''; ?>
                     <li>
@@ -106,11 +139,11 @@ $issueCard = static function (array $issue) use ($e, $cover): string {
         </section>
 
         <?php if ($continueReading !== []): ?>
-            <section class="home-section" aria-labelledby="continue-heading">
-                <h2 class="rows-heading" id="continue-heading">Continue reading</h2>
-                <ul class="kiosk-grid library-grid" role="list">
+            <section class="new-issue" data-issue-carousel aria-labelledby="continue-heading">
+                <?= $carouselHead('continue-heading', 'Continue reading') ?>
+                <ul class="new-issue__grid" role="list" data-carousel-track>
                     <?php foreach (array_slice($continueReading, 0, 8) as $issue): ?>
-                        <li><?= $issueCard($issue) ?></li>
+                        <li><?= $carouselCard($issue) ?></li>
                     <?php endforeach; ?>
                 </ul>
             </section>

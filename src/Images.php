@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 /**
  * Validates, resizes and re-encodes uploaded images (publication logos, issue covers).
- * Output is WebP when available, otherwise JPEG. Images wider than 400 px are scaled
- * down; narrower images are never upscaled.
+ * Raster output is WebP when available, otherwise JPEG. Images wider than 400 px are
+ * scaled down; narrower images are never upscaled. SVG files bypass rasterisation and
+ * are stored verbatim after content checks; only publication logos may be SVG (pass
+ * $allowSvg) — issue covers stay raster because the GD colour sampling needs pixels.
  */
 final class Images
 {
@@ -12,16 +14,18 @@ final class Images
     public const MAX_OUTPUT_BYTES = 153600;      // 150 KB
     public const MAX_INPUT_BYTES = 5242880;      // 5 MB
     public const MAX_DIMENSION = 6000;           // Guards against decompression bombs
+    public const MAX_SVG_BYTES = 262144;         // 256 KB cap for verbatim SVG logos
     private const QUALITIES = [82, 72, 62, 52];
 
     /**
      * Handles one entry of $_FILES. Returns null when no file was selected.
      *
      * @param array<string,mixed>|null $file
+     * @param bool $allowSvg Accept SVG images (publication logos only)
      * @return array{data:string,mime:string}|null
      * @throws RuntimeException
      */
-    public static function fromUpload(?array $file): ?array
+    public static function fromUpload(?array $file, bool $allowSvg = false): ?array
     {
         if ($file === null || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
             return null;
@@ -40,23 +44,32 @@ final class Images
         if ($bytes === false) {
             throw new RuntimeException('Could not read the uploaded image.');
         }
-        return self::process($bytes);
+        return self::process($bytes, $allowSvg);
     }
 
     /**
+     * @param bool $allowSvg Accept SVG images (publication logos only)
      * @return array{data:string,mime:string}
      * @throws RuntimeException
      */
-    public static function process(string $bytes): array
+    public static function process(string $bytes, bool $allowSvg = false): array
     {
         if (strlen($bytes) > self::MAX_INPUT_BYTES) {
             throw new RuntimeException('Image must be 5 MB or smaller.');
         }
+        $mime = self::detectMime($bytes);
+        if ($mime === null) {
+            throw new RuntimeException('Only JPEG, PNG, WebP or SVG images are accepted.');
+        }
+        if ($mime === 'image/svg+xml') {
+            if (!$allowSvg) {
+                // Issue covers stay raster-only: GD colour sampling needs pixels.
+                throw new RuntimeException('Only JPEG, PNG or WebP images are accepted.');
+            }
+            return self::processSvg($bytes);
+        }
         if (!extension_loaded('gd')) {
             throw new RuntimeException('The GD extension is required for image processing.');
-        }
-        if (self::detectMime($bytes) === null) {
-            throw new RuntimeException('Only JPEG, PNG or WebP images are accepted.');
         }
 
         $src = @imagecreatefromstring($bytes);
@@ -104,7 +117,46 @@ final class Images
     }
 
     /**
-     * Detects JPEG, PNG or WebP from magic bytes. Returns null for anything else.
+     * Validates an SVG logo and returns it verbatim — the browser renders the
+     * vector natively from the stored data URI. Fails closed: the root element
+     * must be <svg>, and nothing that could execute or embed (scripts, event
+     * handlers, foreign content, javascript: URIs, entity declarations) is
+     * tolerated.
+     *
+     * @return array{data:string,mime:string}
+     * @throws RuntimeException
+     */
+    private static function processSvg(string $bytes): array
+    {
+        if (strlen($bytes) > self::MAX_SVG_BYTES) {
+            throw new RuntimeException('SVG images must be 256 KB or smaller.');
+        }
+
+        if (preg_match('/<script|<foreignobject|<iframe|<embed|<object|<handler|javascript\s*:/i', $bytes) === 1
+            || preg_match('/\son[a-z0-9_]+\s*=/i', $bytes) === 1
+            || stripos($bytes, '<!ENTITY') !== false
+        ) {
+            throw new RuntimeException('SVG files may not contain scripts, event handlers or embedded content.');
+        }
+
+        // Allow a leading BOM, whitespace, XML declaration, comments and a
+        // DOCTYPE before the root <svg> element.
+        $head = (string) preg_replace('/^\xEF\xBB\xBF/', '', $bytes);
+        $head = (string) preg_replace('/^\s+/', '', $head);
+        $head = (string) preg_replace('/^<\?xml.*?\?>/is', '', $head);
+        $head = (string) preg_replace('/^\s+/', '', $head);
+        $head = (string) preg_replace('/^(?:<!--.*?-->\s*)*+/is', '', $head);
+        $head = (string) preg_replace('/^<!DOCTYPE.*?>/is', '', $head);
+        if (preg_match('/^<svg[\s>\/]/i', $head) !== 1) {
+            throw new RuntimeException('The SVG file is corrupt or unsupported.');
+        }
+
+        return ['data' => $bytes, 'mime' => 'image/svg+xml'];
+    }
+
+    /**
+     * Detects JPEG, PNG, WebP or SVG from magic bytes / leading markup.
+     * Returns null for anything else.
      */
     public static function detectMime(string $bytes): ?string
     {
@@ -116,6 +168,11 @@ final class Images
         }
         if (strlen($bytes) >= 12 && substr($bytes, 0, 4) === 'RIFF' && substr($bytes, 8, 4) === 'WEBP') {
             return 'image/webp';
+        }
+        // SVG is text: a "<svg" tag in the first kilobyte. The strict root-element
+        // and content checks live in processSvg(); this only routes the upload.
+        if (stripos(substr($bytes, 0, 1024), '<svg') !== false) {
+            return 'image/svg+xml';
         }
         return null;
     }
