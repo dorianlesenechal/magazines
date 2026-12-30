@@ -525,6 +525,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['flash'] = ['type' => 'success', 'text' => 'Display settings saved.'];
             header('Location: settings.php');
             exit;
+        } elseif (in_array($action, $uploadActions, true)) {
+            // Upload actions are handled below, after this dispatcher.
         } elseif ($action !== 'save') {
             throw new RuntimeException('Unknown settings action.');
         } else {
