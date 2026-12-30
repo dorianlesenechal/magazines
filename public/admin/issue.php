@@ -71,14 +71,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ];
 
         if ($postedPeriodicity === 'monthly') {
-            $month = filter_var($_POST['issue_month'] ?? null, FILTER_VALIDATE_INT, [
-                'options' => ['min_range' => 1, 'max_range' => 12],
-            ]);
-            $year = filter_var($_POST['issue_year'] ?? null, FILTER_VALIDATE_INT, [
-                'options' => ['min_range' => 2000, 'max_range' => 2100],
-            ]);
-            $data['issue_date'] = ($month !== false && $year !== false)
-                ? sprintf('%04d-%02d-01', $year, $month)
+            // The month picker posts "YYYY-MM"; Issues::normalise() accepts
+            // it and pads the day to the first of the month.
+            $data['issue_date'] = is_string($_POST['issue_month'] ?? null)
+                ? trim($_POST['issue_month'])
                 : '';
         }
 
@@ -125,15 +121,8 @@ if ($selectedPublication !== null && (string) $values['issue_date'] !== '') {
 
 $formAction = 'issue.php?id=' . (int) $issue['id'];
 
-// Month/year selects give monthly issues an unambiguous MM/YYYY editing
-// format (the native month input renders in the browser's own locale).
-$editMonth = substr((string) $values['issue_date'], 5, 2);
-$editYear = substr((string) $values['issue_date'], 0, 4);
-$yearOptions = range((int) date('Y') - 8, (int) date('Y') + 1);
-if (preg_match('/^\d{4}$/', $editYear) && !in_array((int) $editYear, $yearOptions, true)) {
-    $yearOptions[] = (int) $editYear;
-    sort($yearOptions);
-}
+// The month picker shows "YYYY-MM", derived from the stored ISO date.
+$editMonthValue = substr((string) $values['issue_date'], 0, 7);
 ?>
 <!doctype html>
 <html lang="en">
@@ -185,22 +174,10 @@ if (preg_match('/^\d{4}$/', $editYear) && !in_array((int) $editYear, $yearOption
                   // no bubble for it — so a hidden required field would make the
                   // save button appear dead. The script below keeps `required` in
                   // step with `hidden` when the publication changes. ?>
-            <span class="issue-date-monthly" id="issue-date-monthly"<?= $selectedPeriodicity === 'monthly' ? '' : ' hidden' ?>>
-                <select id="issue-month" name="issue_month"<?= $selectedPeriodicity === 'monthly' ? ' required' : '' ?> aria-label="Month">
-                    <?php for ($monthNumber = 1; $monthNumber <= 12; $monthNumber++): ?>
-                        <?php $monthValue = sprintf('%02d', $monthNumber); ?>
-                        <option value="<?= $monthValue ?>"<?= $editMonth === $monthValue ? ' selected' : '' ?>><?= $monthValue ?></option>
-                    <?php endfor; ?>
-                </select>
-                <span aria-hidden="true">/</span>
-                <select id="issue-year" name="issue_year"<?= $selectedPeriodicity === 'monthly' ? ' required' : '' ?> aria-label="Year">
-                    <?php foreach ($yearOptions as $yearOption): ?>
-                        <option value="<?= $yearOption ?>"<?= $editYear === (string) $yearOption ? ' selected' : '' ?>><?= $yearOption ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </span>
-            <input type="date" id="issue-date" name="issue_date"<?= $selectedPeriodicity === 'monthly' ? '' : ' required' ?><?= $selectedPeriodicity === 'monthly' ? ' hidden' : '' ?>
-                   value="<?= e($values['issue_date']) ?>">
+            <input type="month" id="issue-month" name="issue_month" value="<?= e($editMonthValue) ?>"
+                   <?= $selectedPeriodicity === 'monthly' ? ' required' : ' hidden' ?>>
+            <input type="date" id="issue-date" name="issue_date" value="<?= e($values['issue_date']) ?>"
+                   <?= $selectedPeriodicity === 'monthly' ? ' hidden' : ' required' ?>>
         </label>
 
         <label>
@@ -241,21 +218,20 @@ if (preg_match('/^\d{4}$/', $editYear) && !in_array((int) $editYear, $yearOption
 (() => {
     const publication = document.getElementById('issue-publication');
     const date = document.getElementById('issue-date');
-    const monthlyFields = document.getElementById('issue-date-monthly');
-    if (!publication || !date || !monthlyFields) return;
+    const month = document.getElementById('issue-month');
+    if (!publication || !date || !month) return;
     const updateDateInput = () => {
-        // Monthly issues edit with MM/YYYY selects; irregular ones with a date input.
+        // Monthly issues edit with a month picker (MM/YYYY); irregular ones
+        // with a date input.
         //
         // `required` follows `hidden` in step: a hidden control must never carry it,
         // because browsers block submission over an invalid control they cannot focus
         // — and show no validation bubble for it — which would make the save button
         // appear dead.
         const monthly = publication.selectedOptions[0]?.dataset.periodicity === 'monthly';
-        monthlyFields.hidden = !monthly;
+        month.hidden = !monthly;
+        month.required = monthly;
         date.hidden = monthly;
-        monthlyFields.querySelectorAll('select').forEach((select) => {
-            select.required = monthly;
-        });
         date.required = !monthly;
     };
     publication.addEventListener('change', updateDateInput);

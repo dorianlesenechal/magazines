@@ -80,15 +80,11 @@ function saveReviewed(array $rows): array
             if ($publication === false) {
                 $rowError = 'Publication not found.';
             } else {
-                // Monthly rows edit the date as MM/YYYY selects (the admin
-                // issue form's pattern): resolve the active pair server-side
-                // before periodicity validation, the same way it does.
+                // Monthly rows edit the date with a month picker (MM/YYYY):
+                // the control posts "YYYY-MM", which normaliseDate() below
+                // accepts and pads to the first of the month.
                 if ($publication['periodicity'] === 'monthly') {
-                    $month = filter_var($row['issue_month'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
-                    $year = filter_var($row['issue_year'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
-                    $issueDate = ($month !== false && $year !== false)
-                        ? sprintf('%04d-%02d', $year, $month)
-                        : '';
+                    $issueDate = postString($row['issue_month'] ?? null);
                 }
                 try {
                     $issueDate = Issues::normaliseDate($issueDate, (string) $publication['periodicity']);
@@ -156,7 +152,6 @@ function fieldValues(array $pending, string $tempId, array $rowValues): array
             'issue_number' => '',
             'issue_date' => '',
             'issue_month' => '',
-            'issue_year' => '',
             'title' => '',
             'is_special' => '',
             'page_count' => (string) ($pending['page_count'] ?? ''),
@@ -172,18 +167,15 @@ function fieldValues(array $pending, string $tempId, array $rowValues): array
     }
 
     // Re-render only dates the review form's controls can show: the ISO date
-    // feeds the date input, and the month/year selects prefer the posted pair
-    // (a monthly row posts blank date inputs) and otherwise derive from it.
+    // feeds the date input, and the month picker shows "YYYY-MM" — the posted
+    // month value when it parses, else derived from the ISO date (a monthly
+    // row's hidden date input may be blank).
     $row['issue_date'] = Issues::toIsoDate($row['issue_date'] ?? '') ?? '';
-    $month = filter_var($row['issue_month'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
-    $year = filter_var($row['issue_year'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
-    if ($month !== false && $year !== false) {
-        $row['issue_month'] = sprintf('%02d', $month);
-        $row['issue_year'] = (string) $year;
-    } else {
-        $row['issue_month'] = $row['issue_date'] === '' ? '' : substr($row['issue_date'], 5, 2);
-        $row['issue_year'] = $row['issue_date'] === '' ? '' : substr($row['issue_date'], 0, 4);
-    }
+    $monthIso = Issues::toIsoDate($row['issue_month'] ?? '');
+    $row['issue_month'] = $monthIso !== null
+        ? substr($monthIso, 0, 7)
+        : ($row['issue_date'] === '' ? '' : substr($row['issue_date'], 0, 7));
+    unset($row['issue_year']);
 
     return $row;
 }
@@ -690,9 +682,6 @@ if ($tab === 'upload') {
     $pubStmt->execute();
     $uploadPublications = $pubStmt->fetchAll(PDO::FETCH_ASSOC);
     $uploadMaxMb = (int) (getenv('UPLOAD_MAX_MB') ?: 100);
-    // Month/year select range for the review form's MM/YYYY editing, matching
-    // the admin issue form (plus any year a re-rendered row needs).
-    $uploadYearOptions = range((int) date('Y') - 8, (int) date('Y') + 1);
 }
 $h = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $latestRelease = $_SESSION['github_latest_release'] ?? null;
@@ -965,7 +954,10 @@ Layout::head('Settings', $tab === 'upload' ? 'data-max-mb="' . $uploadMaxMb . '"
         </label>
 
         <ul id="file-list" class="upload-files" aria-live="polite"></ul>
-        <button type="submit" class="button button-primary">Upload and review</button>
+        <div class="upload-actions">
+            <button type="button" id="upload-cancel" class="btn btn--secondary" hidden>Cancel upload</button>
+            <button type="submit" class="button button-primary">Upload and review</button>
+        </div>
     </form>
 </section>
 
@@ -987,11 +979,6 @@ Layout::head('Settings', $tab === 'upload' ? 'data-max-mb="' . $uploadMaxMb . '"
                     $reviewMonthly = true;
                     break;
                 }
-            }
-            $reviewYears = $uploadYearOptions;
-            if ($v['issue_year'] !== '' && !in_array((int) $v['issue_year'], $reviewYears, true)) {
-                $reviewYears[] = (int) $v['issue_year'];
-                sort($reviewYears);
             }
             ?>
             <fieldset class="review-card">
@@ -1019,21 +1006,10 @@ Layout::head('Settings', $tab === 'upload' ? 'data-max-mb="' . $uploadMaxMb . '"
                           // no bubble for it — so a hidden required field would make the
                           // save button appear dead. upload.js keeps `required` in step
                           // with `hidden` when the publication changes. ?>
-                    <span class="issue-date-monthly" data-review-date-monthly<?= $reviewMonthly ? '' : ' hidden' ?>>
-                        <select name="issues[<?= e($tempId) ?>][issue_month]"<?= $reviewMonthly ? ' required' : '' ?> aria-label="Month">
-                            <?php for ($monthNumber = 1; $monthNumber <= 12; $monthNumber++): ?>
-                                <?php $monthValue = sprintf('%02d', $monthNumber); ?>
-                                <option value="<?= $monthValue ?>"<?= $v['issue_month'] === $monthValue ? ' selected' : '' ?>><?= $monthValue ?></option>
-                            <?php endfor; ?>
-                        </select>
-                        <span aria-hidden="true">/</span>
-                        <select name="issues[<?= e($tempId) ?>][issue_year]"<?= $reviewMonthly ? ' required' : '' ?> aria-label="Year">
-                            <?php foreach ($reviewYears as $yearOption): ?>
-                                <option value="<?= $yearOption ?>"<?= $v['issue_year'] === (string) $yearOption ? ' selected' : '' ?>><?= $yearOption ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </span>
-                    <input type="date" class="review-issue-date" name="issues[<?= e($tempId) ?>][issue_date]" value="<?= e($v['issue_date']) ?>"<?= $reviewMonthly ? '' : ' required' ?>><?= $reviewMonthly ? ' hidden' : '' ?>
+                    <input type="month" class="review-issue-month" name="issues[<?= e($tempId) ?>][issue_month]"
+                           value="<?= e($v['issue_month']) ?>"<?= $reviewMonthly ? ' required' : ' hidden' ?>>
+                    <input type="date" class="review-issue-date" name="issues[<?= e($tempId) ?>][issue_date]"
+                           value="<?= e($v['issue_date']) ?>"<?= $reviewMonthly ? ' hidden' : ' required' ?>>
                 </label>
 
                 <label>Title

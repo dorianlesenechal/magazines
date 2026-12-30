@@ -107,20 +107,19 @@ export function createReader(config) {
     };
 
     /**
-     * Build the spread list for magazine view: the first and last pages stand
-     * alone and the pages between them are paired side by side; an odd leftover
-     * before the last page becomes its own single spread. Single view returns
-     * one page per spread.
+     * The magazine spread model: the first and last pages stand alone and the
+     * pages between them are paired side by side; an odd leftover before the
+     * last page becomes its own single spread. Used by the reader in magazine
+     * view and — always — by the thumbnail navbar, which maps the issue the
+     * way it is bound whatever the reading mode.
      * @param {number} numPages
      * @returns {number[][]}
      */
-    function buildSpreads(numPages) {
+    function magazineSpreads(numPages) {
         const spreads = [];
         if (numPages <= 0) return spreads;
-        if (view.readerMode === 'single' || numPages === 1) {
-            for (let page = 1; page <= numPages; page += 1) {
-                spreads.push([page]);
-            }
+        if (numPages === 1) {
+            spreads.push([1]);
             return spreads;
         }
 
@@ -137,6 +136,23 @@ export function createReader(config) {
         }
         spreads.push([numPages]);
         return spreads;
+    }
+
+    /**
+     * Build the spread list for the reader: magazine view pairs pages
+     * (magazineSpreads); single view returns one page per spread.
+     * @param {number} numPages
+     * @returns {number[][]}
+     */
+    function buildSpreads(numPages) {
+        if (view.readerMode === 'single' && numPages > 1) {
+            const spreads = [];
+            for (let page = 1; page <= numPages; page += 1) {
+                spreads.push([page]);
+            }
+            return spreads;
+        }
+        return magazineSpreads(numPages);
     }
 
     /**
@@ -192,10 +208,13 @@ export function createReader(config) {
             }, { root: thumbnailList, rootMargin: '120px' });
         }
 
-        // One row per spread, mirroring the reader's own grouping: a row holds
-        // the spread's pages side by side (or a lone page), so the bottom sheet
-        // reads like a table of contents instead of a long single-file strip.
-        view.spreads.forEach((spread) => {
+        // One row per magazine spread — the navbar always maps the issue the
+        // way it is bound (first and last page alone, the rest paired),
+        // whatever the reading mode, so the strip reads like a table of
+        // contents instead of a long single-file strip. The pages of a row
+        // touch (see .viewer-thumbnail-spread), marking each spread as one
+        // unit against the list gap that separates spreads.
+        magazineSpreads(view.numPages).forEach((spread) => {
             const row = document.createElement('div');
             row.className = 'viewer-thumbnail-spread';
             spread.forEach((pageNumber) => {

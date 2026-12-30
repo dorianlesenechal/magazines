@@ -2,10 +2,18 @@
 // progress, and the review form's periodicity-driven date controls. PDF.js is
 // no longer used here — metadata and covers are not read from the PDFs any
 // more; the admin fills the review rows by hand. Files are sent one per
-// request (see onSubmit) so each row can report its own progress.
+// request (see onSubmit) so each row can report its own progress. Every
+// queued row carries a × that drops the file, and a Cancel upload button
+// aborts the in-flight request and stops the batch, so a stuck or unwanted
+// file never traps the form.
 
 const MAX_FILES = 5;
 let selected = [];
+// The in-flight request and the cancel flag: "Cancel upload" aborts the
+// first and sets the second, which stops the batch loop after the current
+// file resolves (see cancelUpload / onSubmit).
+let activeXhr = null;
+let uploadCancelled = false;
 
 function maxBytes() {
     const mb = Number(document.body.dataset.maxMb) || 100;
@@ -53,6 +61,10 @@ const PDF_ICON = '<svg class="upload-file__icon" viewBox="0 0 24 24" aria-hidden
     + '<path d="M16 13H8"/>'
     + '<path d="M16 17H8"/></svg>';
 
+// Lucide "x" glyph for the per-row remove button.
+const X_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'
+    + '<path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+
 function renderFileList() {
     const list = document.getElementById('file-list');
     if (!list) return;
@@ -68,12 +80,34 @@ function renderFileList() {
             + '<span class="upload-file__meta"></span>'
             + '<span class="upload-file__track"><span class="upload-file__bar"></span></span>'
             + '</span>'
-            + '<span class="upload-file__pct"></span>';
+            + '<span class="upload-file__controls">'
+            + '<span class="upload-file__pct"></span>'
+            + '<button type="button" class="upload-file__remove">' + X_ICON + '</button>'
+            + '</span>';
         // The file name goes through textContent, never innerHTML.
         row.querySelector('.upload-file__name').textContent = file.name;
         row.querySelector('.upload-file__meta').textContent = formatSize(file.size);
+        const removeButton = row.querySelector('.upload-file__remove');
+        removeButton.setAttribute('aria-label', `Remove ${file.name}`);
+        removeButton.addEventListener('click', () => removeFile(index));
         list.append(row);
     });
+}
+
+/** Mirror `selected` into the hidden file input so a native submit matches. */
+function syncInputFiles() {
+    const input = document.getElementById('pdfs');
+    if (!input) return;
+    const dt = new DataTransfer();
+    selected.forEach((file) => dt.items.add(file));
+    input.files = dt.files;
+}
+
+/** Drop one queued file from the list (the row's × button). */
+function removeFile(index) {
+    selected.splice(index, 1);
+    syncInputFiles();
+    renderFileList();
 }
 
 function acceptFiles(list) {
@@ -96,9 +130,7 @@ function acceptFiles(list) {
 
     setAlert('');
     selected = files;
-    const dt = new DataTransfer();
-    files.forEach((f) => dt.items.add(f));
-    input.files = dt.files;
+    syncInputFiles();
     renderFileList();
 }
 
@@ -121,6 +153,7 @@ function extractAlertErrors(html) {
 function uploadFile(url, csrf, file, row) {
     return new Promise((resolve) => {
         const xhr = new XMLHttpRequest();
+        activeXhr = xhr;
         const body = new FormData();
         body.append('action', 'issue_upload');
         body.append('_csrf', csrf);
@@ -137,6 +170,7 @@ function uploadFile(url, csrf, file, row) {
             pct.textContent = `${percent}%`;
         });
         xhr.addEventListener('load', () => {
+            activeXhr = null;
             if (xhr.status < 200 || xhr.status >= 300) {
                 if (pct) pct.textContent = '—';
                 resolve({ ok: false, html: null, errors: [`Upload failed (HTTP ${xhr.status}).`] });
@@ -147,21 +181,40 @@ function uploadFile(url, csrf, file, row) {
             resolve({ ok: true, html: xhr.responseText, errors: extractAlertErrors(xhr.responseText) });
         });
         xhr.addEventListener('error', () => {
+            activeXhr = null;
             if (pct) pct.textContent = '—';
             resolve({ ok: false, html: null, errors: ['Upload failed. Check your connection and try again.'] });
         });
+        // abort() is only ever called by cancelUpload, so the message says
+        // "cancelled" rather than implying an unexplained failure.
         xhr.addEventListener('abort', () => {
+            activeXhr = null;
             if (pct) pct.textContent = '—';
-            resolve({ ok: false, html: null, errors: [`Upload of ${file.name} was interrupted.`] });
+            resolve({ ok: false, html: null, errors: [`Upload of ${file.name} was cancelled.`] });
         });
         xhr.send(body);
     });
+}
+
+/**
+ * "Cancel upload": abort the in-flight request and flag the batch so the
+ * loop stops after the current file resolves. Files already uploaded stay
+ * uploaded; the rest stay selected (their × buttons return once the upload
+ * state clears) so the admin can drop them or upload again.
+ */
+function cancelUpload() {
+    uploadCancelled = true;
+    activeXhr?.abort();
+    // Disabled until the abort resolves and onSubmit hides the button.
+    const button = document.getElementById('upload-cancel');
+    if (button) button.disabled = true;
 }
 
 async function onSubmit(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const button = form.querySelector('button[type="submit"]');
+    const cancelButton = document.getElementById('upload-cancel');
     const list = document.getElementById('file-list');
 
     if (selected.length === 0) {
@@ -173,6 +226,11 @@ async function onSubmit(event) {
     const url = form.getAttribute('action') || window.location.href;
 
     button.disabled = true;
+    uploadCancelled = false;
+    if (cancelButton) {
+        cancelButton.disabled = false;
+        cancelButton.hidden = false;
+    }
     setAlert('');
     list?.classList.add('is-uploading');
 
@@ -190,6 +248,15 @@ async function onSubmit(event) {
             const result = await uploadFile(url, csrf, selected[index], row);
             errors.push(...result.errors);
             if (result.html !== null) lastHtml = result.html;
+            // Cancel upload: stop before the next file starts. The abort
+            // handler has already added the "was cancelled" message.
+            if (uploadCancelled) {
+                const remaining = selected.length - index - 1;
+                if (remaining > 0) {
+                    errors.push(`Upload cancelled — ${remaining} file${remaining === 1 ? ' was' : 's were'} not sent.`);
+                }
+                break;
+            }
         }
     } catch (err) {
         console.error(err);
@@ -197,6 +264,7 @@ async function onSubmit(event) {
     }
 
     list?.classList.remove('is-uploading');
+    if (cancelButton) cancelButton.hidden = true;
 
     if (lastHtml === null) {
         // No usable page came back: keep what is on screen and report.
@@ -218,25 +286,23 @@ async function onSubmit(event) {
 function initReviewForms() {
     document.querySelectorAll('.review-publication').forEach((publication) => {
         const fieldset = publication.closest('fieldset');
-        const monthlyFields = fieldset?.querySelector('[data-review-date-monthly]');
+        const month = fieldset?.querySelector('.review-issue-month');
         const date = fieldset?.querySelector('.review-issue-date');
-        if (!monthlyFields || !date) return;
+        if (!month || !date) return;
         const syncDateInput = () => {
-            // Monthly issues edit with MM/YYYY selects; irregular ones with a
-            // date input (same pattern as the admin issue form). Both are
-            // always posted; the server reads the pair that matches the
-            // chosen publication's periodicity.
+            // Monthly issues edit with a month picker (MM/YYYY); irregular
+            // ones with a date input (same pattern as the admin issue form).
+            // Both are always posted; the server reads the control that
+            // matches the chosen publication's periodicity.
             //
             // `required` follows `hidden` in step: a hidden control must never
             // carry it, because browsers block submission over an invalid
             // control they cannot focus — and show no validation bubble for
             // it — which would make the save button appear dead.
             const monthly = publication.selectedOptions[0]?.dataset.periodicity === 'monthly';
-            monthlyFields.hidden = !monthly;
+            month.hidden = !monthly;
+            month.required = monthly;
             date.hidden = monthly;
-            monthlyFields.querySelectorAll('select').forEach((select) => {
-                select.required = monthly;
-            });
             date.required = !monthly;
         };
         publication.addEventListener('change', syncDateInput);
@@ -263,6 +329,7 @@ function init() {
         });
         input.addEventListener('change', () => acceptFiles(input.files));
         form.addEventListener('submit', onSubmit);
+        document.getElementById('upload-cancel')?.addEventListener('click', cancelUpload);
     }
 
     initReviewForms();

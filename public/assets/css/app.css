@@ -1231,10 +1231,19 @@ button {
 /* "Latest news" row (home page): article cards from the RSS/Atom feed
    configured in the Administration tab. Same card surface, shadow and
    hover growth as the "New issues" carousel, but rectangular slides: a
-   square cover image (centre-cropped, flat fill when the remote image is
+   5:4 cover image (centre-cropped, flat fill when the remote image is
    missing or fails), then the title (bold, 2 lines), the abstract (2 lines)
-   and the publishing site. The whole card opens the article in a new tab;
+   and the publishing site. The slides run 50% wider than the issue
+   carousel's and the cover is 20% shorter than square, giving the title
+   and abstract more room. The whole card opens the article in a new tab;
    the round out-link button at the track's end opens the feed reader. */
+
+/* 50% wider than .new-issue__grid > li's clamp(12rem, 60vw, 16rem); the
+   out-link and empty-state slides keep the standard width so the round
+   button and the note don't float inside an oversized slide. */
+.news-grid > li:not(.news-outlink):not(.news-empty) {
+  inline-size: clamp(18rem, 90vw, 24rem);
+}
 
 .news-card {
   display: grid;
@@ -1259,7 +1268,9 @@ button {
 .news-card__cover {
   display: grid;
   place-items: center;
-  aspect-ratio: 1 / 1;
+  /* 5:4 instead of square — a 20% shorter image leaves more of the card
+     for the title and abstract. */
+  aspect-ratio: 5 / 4;
   overflow: hidden;
   border-radius: var(--radius-md);
   background: var(--color-fill);
@@ -2161,13 +2172,6 @@ button {
   align-items: center;
 }
 
-/* MM/YYYY month/year selects used when editing monthly issues. */
-.issue-date-monthly {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .admin-page input:not([type="checkbox"]):not([type="file"]),
 .admin-page select,
 .admin-page textarea,
@@ -2390,9 +2394,10 @@ button {
 }
 
 /* Per-file rows under the drop zone: a PDF glyph, the file name and size,
-   and — while the batch uploads — a progress track with a percentage. The
-   track stays hidden until upload.js marks the list as uploading, so the
-   rows read as a plain list before that. */
+   a × that drops the file from the queue, and — while the batch uploads — a
+   progress track with a percentage (the × hides then; the form's Cancel
+   upload button takes over). The track stays hidden until upload.js marks
+   the list as uploading, so the rows read as a plain list before that. */
 .upload-files {
   display: grid;
   gap: var(--space-2);
@@ -2477,6 +2482,48 @@ button {
 .upload-files:not(.is-uploading) .upload-file__track,
 .upload-files:not(.is-uploading) .upload-file__pct {
   display: none;
+}
+
+/* The trailing cell holds the percentage and the row's remove button. */
+.upload-file__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.upload-file__remove {
+  display: inline-flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-label-secondary);
+}
+
+.upload-file__remove:hover {
+  background: var(--color-fill);
+  color: var(--color-label);
+}
+
+.upload-file__remove .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* While the batch uploads the per-row × hides — the form's Cancel upload
+   button aborts the whole batch instead. */
+.upload-files.is-uploading .upload-file__remove {
+  display: none;
+}
+
+/* Submit and Cancel upload share one row under the file list. */
+.upload-actions {
+  display: flex;
+  gap: var(--space-3);
 }
 
 .review-card {
@@ -2993,14 +3040,14 @@ button {
   padding: var(--space-2) var(--space-3) var(--space-4);
 }
 
-/* One row per spread (reader-core.js groups the thumbnails the same way the
-   reader groups pages): the pages of a spread sit side by side, lone pages
-   alone. The list stays a horizontal strip of spreads rather than a long
-   strip of individual pages. */
+/* One row per magazine spread (reader-core.js groups the thumbnails with the
+   magazine spread model whatever the reading mode): the pages of a spread
+   touch — stuck together like the magazine's binding — while the list gap
+   separates one spread from the next, so each pair reads as a single unit. */
 .viewer-thumbnail-spread {
   display: flex;
   flex-shrink: 0;
-  gap: var(--space-3);
+  gap: 0;
 }
 
 .viewer-thumbnail {

@@ -2,8 +2,9 @@
 declare(strict_types=1);
 
 /**
- * Home: Apple News style card carousels — the newest issues, then the
- * issues currently being read — followed by a card grid for recent issues.
+ * Home: Apple News style card carousels — the newest issues, the latest news
+ * row, then the issues currently being read — followed by a card grid for
+ * recent issues.
  * Expects: $issues (list of
  * decorated issue rows, newest first). Optional: $continueIssues and
  * $heroTints (list index-aligned with the first issues; each entry is null
@@ -108,7 +109,7 @@ $carouselHead = static function (string $headingId, string $label) use ($e): str
 // ---------------------------------------------------------------------------
 // "Latest news" row: the admin-configured RSS/Atom feed (src/NewsFeed.php).
 // Built as a string here so it can be placed both after the empty state (no
-// issues at all) and between "Continue reading" and "Recent issues". The row
+// issues at all) and between the "New issues" row and "Continue reading". The row
 // reuses the carousel chrome (data-issue-carousel / data-carousel-track), so
 // home-carousel.js drives its arrows without any change.
 // ---------------------------------------------------------------------------
@@ -207,6 +208,8 @@ if ($newsFeedUrl !== '') {
             </ul>
         </section>
 
+        <?= $newsSection ?>
+
         <?php if ($continueReading !== []): ?>
             <section class="new-issue new-issue--continue" data-issue-carousel aria-labelledby="continue-heading">
                 <?= $carouselHead('continue-heading', 'Continue reading') ?>
@@ -217,8 +220,6 @@ if ($newsFeedUrl !== '') {
                 </ul>
             </section>
         <?php endif; ?>
-
-        <?= $newsSection ?>
 
         <?php if ($recentIssues !== []): ?>
             <section class="home-section" aria-labelledby="recent-heading">
