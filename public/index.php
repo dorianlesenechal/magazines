@@ -186,10 +186,18 @@ function home_page(): string
     $stmt->execute(['uid' => (int) $user['id']]);
     $continueIssues = array_map('decorate_issue', $stmt->fetchAll());
 
+    // "Latest news" row: the cached RSS/Atom feed (see src/NewsFeed.php).
+    // The fetch itself happens at sign-in and never more than once an hour;
+    // here we only bootstrap a cache that does not exist yet, so a fresh
+    // install is not stuck with an empty row.
+    NewsFeed::ensureCache();
+
     return View::render('home', [
         'title'          => 'Home',
         'issues'         => $issues,
         'continueIssues' => $continueIssues,
+        'newsEntries'    => NewsFeed::entries(),
+        'newsFeedUrl'    => NewsFeed::feedUrl(),
     ]);
 }
 

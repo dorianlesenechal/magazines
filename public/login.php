@@ -6,6 +6,7 @@ require_once __DIR__ . '/../src/Db.php';
 require_once __DIR__ . '/../src/Settings.php';
 require_once __DIR__ . '/../src/Csrf.php';
 require_once __DIR__ . '/../src/Auth.php';
+require_once __DIR__ . '/../src/NewsFeed.php';
 
 $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
@@ -29,6 +30,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $result = Auth::attempt($identifier, $password);
 
         if ($result === Auth::RESULT_OK) {
+            // "Latest news" feed: refresh at sign-in, but never more than
+            // once an hour (NewsFeed::refreshIfDue). Failures are logged
+            // inside NewsFeed and must never break the sign-in.
+            try {
+                NewsFeed::refreshIfDue();
+            } catch (Throwable $feedError) {
+                error_log('[news] refresh at login failed: ' . $feedError->getMessage());
+            }
             header('Location: ./');
             exit;
         }

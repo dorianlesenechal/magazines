@@ -180,21 +180,26 @@ if (preg_match('/^\d{4}$/', $editYear) && !in_array((int) $editYear, $yearOption
 
         <label>
             Issue date
+            <?php // `required` must only sit on visible controls: browsers block
+                  // submission over an invalid control they cannot focus — and show
+                  // no bubble for it — so a hidden required field would make the
+                  // save button appear dead. The script below keeps `required` in
+                  // step with `hidden` when the publication changes. ?>
             <span class="issue-date-monthly" id="issue-date-monthly"<?= $selectedPeriodicity === 'monthly' ? '' : ' hidden' ?>>
-                <select id="issue-month" name="issue_month" required aria-label="Month">
+                <select id="issue-month" name="issue_month"<?= $selectedPeriodicity === 'monthly' ? ' required' : '' ?> aria-label="Month">
                     <?php for ($monthNumber = 1; $monthNumber <= 12; $monthNumber++): ?>
                         <?php $monthValue = sprintf('%02d', $monthNumber); ?>
                         <option value="<?= $monthValue ?>"<?= $editMonth === $monthValue ? ' selected' : '' ?>><?= $monthValue ?></option>
                     <?php endfor; ?>
                 </select>
                 <span aria-hidden="true">/</span>
-                <select id="issue-year" name="issue_year" required aria-label="Year">
+                <select id="issue-year" name="issue_year"<?= $selectedPeriodicity === 'monthly' ? ' required' : '' ?> aria-label="Year">
                     <?php foreach ($yearOptions as $yearOption): ?>
                         <option value="<?= $yearOption ?>"<?= $editYear === (string) $yearOption ? ' selected' : '' ?>><?= $yearOption ?></option>
                     <?php endforeach; ?>
                 </select>
             </span>
-            <input type="date" id="issue-date" name="issue_date" required<?= $selectedPeriodicity === 'monthly' ? ' hidden' : '' ?>
+            <input type="date" id="issue-date" name="issue_date"<?= $selectedPeriodicity === 'monthly' ? '' : ' required' ?><?= $selectedPeriodicity === 'monthly' ? ' hidden' : '' ?>
                    value="<?= e($values['issue_date']) ?>">
         </label>
 
@@ -240,9 +245,18 @@ if (preg_match('/^\d{4}$/', $editYear) && !in_array((int) $editYear, $yearOption
     if (!publication || !date || !monthlyFields) return;
     const updateDateInput = () => {
         // Monthly issues edit with MM/YYYY selects; irregular ones with a date input.
+        //
+        // `required` follows `hidden` in step: a hidden control must never carry it,
+        // because browsers block submission over an invalid control they cannot focus
+        // — and show no validation bubble for it — which would make the save button
+        // appear dead.
         const monthly = publication.selectedOptions[0]?.dataset.periodicity === 'monthly';
         monthlyFields.hidden = !monthly;
         date.hidden = monthly;
+        monthlyFields.querySelectorAll('select').forEach((select) => {
+            select.required = monthly;
+        });
+        date.required = !monthly;
     };
     publication.addEventListener('change', updateDateInput);
 })();

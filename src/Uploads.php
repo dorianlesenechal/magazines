@@ -96,6 +96,9 @@ final class Uploads
                 'file' => $stored,
                 'name' => $name,
                 'size' => $size,
+                // Best-effort page count for the review form's prefilled
+                // field; null leaves it blank for manual entry.
+                'page_count' => self::pdfPageCount($dest),
                 'created_at' => time(),
             ];
 
@@ -132,6 +135,178 @@ final class Uploads
         fclose($fh);
 
         return $magic === self::PDF_MAGIC ? null : 'signature';
+    }
+
+    /** Read chunk for pdfPageCount's streaming scan. */
+    private const PAGE_COUNT_CHUNK = 1048576; // 1 MB
+
+    /**
+     * Best-effort page count of a stored PDF, used to prefill the review
+     * form's page-count field.
+     *
+     * The file is scanned in chunks — uploads can reach the size limit and a
+     * whole-file read is not reliable at PHP's memory ceiling. The scan
+     * looks for the page tree's /Count entries: the root Pages node carries
+     * the document total and every intermediate node's /Count is smaller, so
+     * the largest /Count found is the total. (That also makes the chunk
+     * overlap harmless: re-seeing a /Count cannot change a maximum.) Files
+     * that keep the page tree inside compressed object streams (PDF 1.5+)
+     * are covered by inflating each /Type /ObjStm stream located during the
+     * scan; predictor-encoded or corrupt streams fail to inflate into
+     * anything searchable and are skipped.
+     *
+     * Returns null when nothing conclusive is found — the review field then
+     * stays blank and the admin types the count by hand, as before.
+     */
+    public static function pdfPageCount(string $path): ?int
+    {
+        if (!is_file($path) || !is_readable($path)) {
+            return null;
+        }
+        $fp = fopen($path, 'rb');
+        if ($fp === false) {
+            return null;
+        }
+
+        $maxCount = 0;
+        $objStmOffsets = []; // offset => true; deduped, chunk overlaps can re-see a match
+        $carry = '';         // tail of the previous chunk so boundary matches survive
+        $position = 0;       // absolute offset where the next read lands
+
+        while (!feof($fp)) {
+            $chunk = fread($fp, self::PAGE_COUNT_CHUNK);
+            if ($chunk === false || $chunk === '') {
+                break;
+            }
+            $buffer = $carry . $chunk;
+            $bufferBase = $position - strlen($carry); // absolute offset of $buffer[0]
+
+            if (preg_match_all('/\/Count\s+(\d{1,9})/', $buffer, $matches)) {
+                foreach ($matches[1] as $digits) {
+                    $count = (int) $digits;
+                    if ($count > $maxCount) {
+                        $maxCount = $count;
+                    }
+                }
+            }
+
+            // Remember object streams for the inflation pass below. The
+            // literal check first keeps the regex off files without them.
+            if (str_contains($buffer, '/ObjStm')) {
+                foreach (self::matchOffsets($buffer, '/\/Type\s*\/ObjStm\b/', $bufferBase) as $offset) {
+                    $objStmOffsets[$offset] = true;
+                }
+            }
+
+            $position += strlen($chunk);
+            $carry = (string) substr($buffer, -4096);
+        }
+
+        // Inflate every object stream found (bounded: real files carry a
+        // handful; the cap only guards against pathological documents) and
+        // apply the same /Count rule to each body.
+        foreach (array_slice(array_keys($objStmOffsets), 0, 64) as $offset) {
+            $body = self::objStmBody($fp, (int) $offset);
+            if ($body === '') {
+                continue;
+            }
+            if (preg_match_all('/\/Count\s+(\d{1,9})/', $body, $matches)) {
+                foreach ($matches[1] as $digits) {
+                    $count = (int) $digits;
+                    if ($count > $maxCount) {
+                        $maxCount = $count;
+                    }
+                }
+            }
+        }
+
+        fclose($fp);
+
+        return $maxCount > 0 ? $maxCount : null;
+    }
+
+    /**
+     * Absolute file offsets of every regex match inside a chunk buffer.
+     *
+     * @return list<int>
+     */
+    private static function matchOffsets(string $buffer, string $pattern, int $bufferBase): array
+    {
+        if (preg_match_all($pattern, $buffer, $matches, PREG_OFFSET_CAPTURE)) {
+            return array_map(
+                static fn(array $match): int => $bufferBase + $match[1],
+                $matches[0]
+            );
+        }
+
+        return [];
+    }
+
+    /**
+     * Read one object stream's body from an open handle, inflating it when
+     * possible. The dictionary at $dictOffset runs to the `stream' keyword;
+     * /Length (when present, and sane) gives the exact body size, otherwise
+     * the body ends at `endstream'. Returns '' when the stream cannot be
+     * located or inflated.
+     *
+     * @param resource $fp
+     */
+    private static function objStmBody($fp, int $dictOffset): string
+    {
+        if (fseek($fp, $dictOffset) !== 0) {
+            return '';
+        }
+        $window = (string) fread($fp, 8192);
+        $streamAt = strpos($window, 'stream');
+        if ($streamAt === false) {
+            return '';
+        }
+
+        // Only the dictionary precedes the keyword; a /Length inside the
+        // (binary) body must not be mistaken for the real one.
+        $dictionary = substr($window, 0, $streamAt);
+        $bodyStart = $streamAt + strlen('stream');
+        if (($window[$bodyStart] ?? '') === "\r") {
+            $bodyStart += 1;
+        }
+        if (($window[$bodyStart] ?? '') === "\n") {
+            $bodyStart += 1;
+        }
+
+        $absoluteStart = $dictOffset + $bodyStart;
+        if (preg_match('/\/Length\s+(\d{1,9})/', $dictionary, $lengthMatch)) {
+            $length = (int) $lengthMatch[1];
+            if ($length <= 0 || $length > 16777216) {
+                return ''; // nonsense or absurd: do not trust it
+            }
+            if (fseek($fp, $absoluteStart) !== 0) {
+                return '';
+            }
+            $body = (string) fread($fp, $length);
+        } else {
+            $body = '';
+            if (fseek($fp, $absoluteStart) !== 0) {
+                return '';
+            }
+            while (!feof($fp) && strlen($body) <= 16777216) {
+                $piece = fread($fp, 65536);
+                if ($piece === false || $piece === '') {
+                    break;
+                }
+                $body .= $piece;
+                $end = strpos($body, 'endstream');
+                if ($end !== false) {
+                    $body = substr($body, 0, $end);
+                    break;
+                }
+            }
+        }
+
+        // FlateDecode is a zlib stream; predictor-encoded or corrupt bodies
+        // simply fail to inflate and are skipped.
+        $inflated = @gzuncompress($body);
+
+        return $inflated === false ? '' : $inflated;
     }
 
     /**

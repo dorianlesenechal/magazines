@@ -226,9 +226,18 @@ function initReviewForms() {
             // date input (same pattern as the admin issue form). Both are
             // always posted; the server reads the pair that matches the
             // chosen publication's periodicity.
+            //
+            // `required` follows `hidden` in step: a hidden control must never
+            // carry it, because browsers block submission over an invalid
+            // control they cannot focus — and show no validation bubble for
+            // it — which would make the save button appear dead.
             const monthly = publication.selectedOptions[0]?.dataset.periodicity === 'monthly';
             monthlyFields.hidden = !monthly;
             date.hidden = monthly;
+            monthlyFields.querySelectorAll('select').forEach((select) => {
+                select.required = monthly;
+            });
+            date.required = !monthly;
         };
         publication.addEventListener('change', syncDateInput);
         syncDateInput();

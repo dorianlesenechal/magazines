@@ -140,10 +140,11 @@ function saveReviewed(array $rows): array
 
 /**
  * Field values for one review form: the submitted (failed-save) row if
- * present, otherwise blank — nothing is prefilled from the PDF any more,
- * the admin fills the rows by hand.
+ * present, otherwise the pending entry's defaults. The page count is
+ * extracted from the PDF at upload time (Uploads::pdfPageCount); the other
+ * fields are filled by hand.
  *
- * @param array<string,mixed> $pending Unused; kept for the call sites.
+ * @param array<string,mixed> $pending The pending upload entry.
  * @param array<string,array<string,mixed>> $rowValues
  * @return array<string,mixed>
  */
@@ -158,7 +159,7 @@ function fieldValues(array $pending, string $tempId, array $rowValues): array
             'issue_year' => '',
             'title' => '',
             'is_special' => '',
-            'page_count' => '',
+            'page_count' => (string) ($pending['page_count'] ?? ''),
         ];
     }
 
@@ -195,7 +196,7 @@ $isAdmin = ($user['role'] ?? '') === 'admin';
 $flash = $_SESSION['user_settings_flash'] ?? $_SESSION['flash'] ?? null;
 unset($_SESSION['user_settings_flash'], $_SESSION['flash']);
 
-$adminActions = ['save', 'save_mail', 'test_mail', 'check_updates', 'install_update'];
+$adminActions = ['save', 'save_mail', 'save_news_feed', 'test_mail', 'check_updates', 'install_update'];
 $userActions = ['user_create', 'user_role', 'user_delete', 'user_reset_password'];
 // Issue upload actions (Upload tab) — moved from admin/upload.php. Renamed
 // from the old 'upload'/'save' pair because 'save' already belongs to
@@ -229,6 +230,12 @@ $values = [
     'site_admin_email'     => (string) Settings::get('site_admin_email', ''),
     'registration_enabled' => Settings::get('registration_enabled', '0') === '1',
 ];
+
+// "Latest news" feed URL (Administration tab). Kept in its own variable
+// because its form posts under a separate action; the POST branch below
+// overwrites it with the submitted value, so a validation error re-renders
+// the form with what was typed.
+$newsFeedInput = (string) Settings::get('news_feed_url', '');
 
 // SMTP parameters live in their own section; the password is write-only.
 $passwordStored = Settings::get('smtp_password_enc', '') !== '';
@@ -504,6 +511,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $_SESSION['flash'] = ['type' => 'success', 'text' => 'Mail settings saved.'];
+                header('Location: settings.php?tab=admin');
+                exit;
+            }
+        } elseif ($action === 'save_news_feed') {
+            // "Latest news" feed URL. Empty disables the home-page row; a
+            // changed URL drops the cached feed so the next page view or
+            // sign-in fetches the new one right away.
+            $newsFeedInput = postString($_POST['news_feed_url'] ?? null);
+            $validFeedUrl = $newsFeedInput === ''
+                || (strlen($newsFeedInput) <= 500
+                    && filter_var($newsFeedInput, FILTER_VALIDATE_URL) !== false
+                    && preg_match('#^https?://#i', $newsFeedInput) === 1);
+            if (!$validFeedUrl) {
+                $errors[] = 'Enter a valid http(s) feed URL, or leave it empty to hide the news row.';
+            } else {
+                $previousFeedUrl = (string) Settings::get('news_feed_url', '');
+                Settings::set('news_feed_url', $newsFeedInput);
+                if ($newsFeedInput !== $previousFeedUrl) {
+                    NewsFeed::invalidate();
+                }
+                $_SESSION['flash'] = ['type' => 'success', 'text' => 'News feed settings saved.'];
                 header('Location: settings.php?tab=admin');
                 exit;
             }
@@ -986,21 +1014,26 @@ Layout::head('Settings', $tab === 'upload' ? 'data-max-mb="' . $uploadMaxMb . '"
                 </label>
 
                 <label>Issue date
+                    <?php // `required` must only sit on visible controls: browsers block
+                          // submission over an invalid control they cannot focus — and show
+                          // no bubble for it — so a hidden required field would make the
+                          // save button appear dead. upload.js keeps `required` in step
+                          // with `hidden` when the publication changes. ?>
                     <span class="issue-date-monthly" data-review-date-monthly<?= $reviewMonthly ? '' : ' hidden' ?>>
-                        <select name="issues[<?= e($tempId) ?>][issue_month]" required aria-label="Month">
+                        <select name="issues[<?= e($tempId) ?>][issue_month]"<?= $reviewMonthly ? ' required' : '' ?> aria-label="Month">
                             <?php for ($monthNumber = 1; $monthNumber <= 12; $monthNumber++): ?>
                                 <?php $monthValue = sprintf('%02d', $monthNumber); ?>
                                 <option value="<?= $monthValue ?>"<?= $v['issue_month'] === $monthValue ? ' selected' : '' ?>><?= $monthValue ?></option>
                             <?php endfor; ?>
                         </select>
                         <span aria-hidden="true">/</span>
-                        <select name="issues[<?= e($tempId) ?>][issue_year]" required aria-label="Year">
+                        <select name="issues[<?= e($tempId) ?>][issue_year]"<?= $reviewMonthly ? ' required' : '' ?> aria-label="Year">
                             <?php foreach ($reviewYears as $yearOption): ?>
                                 <option value="<?= $yearOption ?>"<?= $v['issue_year'] === (string) $yearOption ? ' selected' : '' ?>><?= $yearOption ?></option>
                             <?php endforeach; ?>
                         </select>
                     </span>
-                    <input type="date" class="review-issue-date" name="issues[<?= e($tempId) ?>][issue_date]" value="<?= e($v['issue_date']) ?>" required<?= $reviewMonthly ? ' hidden' : '' ?>>
+                    <input type="date" class="review-issue-date" name="issues[<?= e($tempId) ?>][issue_date]" value="<?= e($v['issue_date']) ?>"<?= $reviewMonthly ? '' : ' required' ?>><?= $reviewMonthly ? ' hidden' : '' ?>
                 </label>
 
                 <label>Title
@@ -1144,6 +1177,27 @@ Layout::head('Settings', $tab === 'upload' ? 'data-max-mb="' . $uploadMaxMb . '"
         </div>
 
         <button type="submit" class="btn btn-primary">Save settings</button>
+    </form>
+</section>
+
+<section class="settings-section" aria-labelledby="news-feed-heading">
+    <h2 id="news-feed-heading">Latest news feed</h2>
+    <p class="settings-help">
+        RSS or Atom feed shown in the "Latest news" row of the home page (20 latest articles).
+        Leave the URL empty to hide the row. The feed is fetched at sign-in, at most once an hour.
+    </p>
+    <form method="post" action="settings.php" novalidate>
+        <input type="hidden" name="_csrf" value="<?= $h(Csrf::token()) ?>">
+        <input type="hidden" name="action" value="save_news_feed">
+
+        <div class="field">
+            <label class="field__label" for="news_feed_url">Feed URL</label>
+            <input type="url" id="news_feed_url" name="news_feed_url" value="<?= $h($newsFeedInput) ?>"
+                   maxlength="500" placeholder="https://example.org/feed/" autocomplete="off">
+            <p class="hint">Any RSS 2.0 or Atom address, for example a FreshRSS category feed.</p>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save feed settings</button>
     </form>
 </section>
 

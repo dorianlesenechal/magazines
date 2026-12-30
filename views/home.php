@@ -105,6 +105,71 @@ $carouselHead = static function (string $headingId, string $label) use ($e): str
         . '</div>'
         . '</div>';
 };
+// ---------------------------------------------------------------------------
+// "Latest news" row: the admin-configured RSS/Atom feed (src/NewsFeed.php).
+// Built as a string here so it can be placed both after the empty state (no
+// issues at all) and between "Continue reading" and "Recent issues". The row
+// reuses the carousel chrome (data-issue-carousel / data-carousel-track), so
+// home-carousel.js drives its arrows without any change.
+// ---------------------------------------------------------------------------
+
+/** @var list<array<string, string>> $newsEntries */
+$newsEntries = $newsEntries ?? [];
+$newsFeedUrl = (string) ($newsFeedUrl ?? '');
+// The FreshRSS web interface the out-link button opens.
+$newsOutlinkUrl = 'https://wenchang.lesenechal.eu/FreshRSS/p/i/';
+
+$newsCard = static function (array $article) use ($e): string {
+    $cover = $article['image'] !== ''
+        ? '<img src="' . $e($article['image']) . '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">'
+        : '';
+
+    return '<a class="news-card" href="' . $e($article['link']) . '" target="_blank" rel="noopener noreferrer">'
+        . '<span class="news-card__cover">' . $cover . '</span>'
+        . '<span class="news-card__body">'
+        . '<span class="news-card__title">' . $e($article['title']) . '</span>'
+        . ($article['abstract'] !== '' ? '<span class="news-card__abstract">' . $e($article['abstract']) . '</span>' : '')
+        . '<span class="news-card__site">' . $e($article['site']) . '</span>'
+        . '</span>'
+        . '</a>';
+};
+
+$newsSection = '';
+if ($newsFeedUrl !== '') {
+    $newsCards = '';
+    foreach ($newsEntries as $newsArticle) {
+        $newsCards .= '<li>' . $newsCard($newsArticle) . '</li>';
+    }
+    if ($newsEntries === []) {
+        $newsCards = '<li class="news-empty"><p>The feed has not delivered any articles yet. '
+            . 'It refreshes at sign-in, at most once an hour.</p></li>';
+    }
+
+    $newsSection = '<section class="new-issue" data-issue-carousel aria-labelledby="news-heading">'
+        . '<div class="new-issue__head">'
+        . '<h2 class="page-title" id="news-heading">Latest news</h2>'
+        . '<div class="new-issue__nav">'
+        . '<button type="button" class="new-issue__nav-btn" data-carousel-prev aria-label="Previous articles">'
+        . '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>'
+        . '</button>'
+        . '<button type="button" class="new-issue__nav-btn" data-carousel-next aria-label="Next articles">'
+        . '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>'
+        . '</button>'
+        . '</div>'
+        . '</div>'
+        . '<ul class="new-issue__grid news-grid" role="list" data-carousel-track>'
+        . $newsCards
+        . '<li class="news-outlink">'
+        . '<a class="news-outlink__btn" href="' . $e($newsOutlinkUrl) . '" target="_blank" rel="noopener noreferrer"'
+        . ' aria-label="Open FreshRSS in a new tab" title="Open FreshRSS">'
+        . '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
+        . '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'
+        . '</svg>'
+        . '</a>'
+        . '</li>'
+        . '</ul>'
+        . '</section>';
+}
 ?>
 <div class="home-library">
     <?php if ($issues === []): ?>
@@ -112,6 +177,7 @@ $carouselHead = static function (string $headingId, string $label) use ($e): str
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
             <p>No issues yet.</p>
         </div>
+        <?= $newsSection ?>
     <?php else: ?>
         <section class="new-issue" data-issue-carousel aria-labelledby="new-issue-heading">
             <div class="new-issue__head">
@@ -151,6 +217,8 @@ $carouselHead = static function (string $headingId, string $label) use ($e): str
                 </ul>
             </section>
         <?php endif; ?>
+
+        <?= $newsSection ?>
 
         <?php if ($recentIssues !== []): ?>
             <section class="home-section" aria-labelledby="recent-heading">
