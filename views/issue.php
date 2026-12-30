@@ -70,7 +70,10 @@ $coverUrl = !empty($issue['cover_url']) ? $issue['cover_url'] : null;
             <li class="issue-page__action">
                 <a class="issue-page__btn issue-page__btn--primary" href="<?= $e($readerUrl) ?>">
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-                    Read now
+                    <?php // An issue the reader has started but not finished offers to
+                          // resume; the manual status toggle below never produces
+                          // in_progress, so its handler resets this label. ?>
+                    <span id="btn-read-now-text"><?= $issue['status'] === 'in_progress' ? 'Resume reading' : 'Read now' ?></span>
                 </a>
             </li>
             <li class="issue-page__action">
@@ -153,6 +156,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     toggleBtn.setAttribute('aria-pressed', String(next === 'read'));
                     const badge = document.querySelector('.issue-page__status-bar .badge');
                     if (badge) { badge.className = 'badge badge--' + next; badge.textContent = next === 'read' ? 'Read' : 'Unread'; }
+                    // The toggle only produces read/unread, so the resume label
+                    // (shown for in_progress) no longer applies.
+                    const readNowText = document.getElementById('btn-read-now-text');
+                    if (readNowText) readNowText.textContent = 'Read now';
                     if (feedback) { feedback.hidden = true; feedback.textContent = ''; }
                 } else {
                     let message = 'Could not update the reading status. Please try again.';

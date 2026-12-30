@@ -23,11 +23,18 @@ export const ZOOM_MAX = 4;
 // Gap (in CSS px) between the two pages of a spread; must match the
 // `.viewer__pages` gap in app.css.
 export const SPREAD_GAP = 16;
-// Per-device reader layout chosen on the Settings page ("magazine" renders
-// spreads; "single" shows one page at a time). Magazine is the default.
+// Reader layout chosen on the Settings page ("magazine" renders spreads;
+// "single" shows one page at a time). Magazine is the default. Signed-in
+// users get their choice from their account (theme-head.php renders it as
+// window.__LS_READER_MODE__); this key is the device-level fallback used
+// when no account preference exists.
 export const READER_MODE_KEY = 'ls-eu-newsstand-reader-mode';
 
 export function readReaderMode() {
+    const accountMode = window.__LS_READER_MODE__;
+    if (accountMode === 'single' || accountMode === 'magazine') {
+        return accountMode;
+    }
     try {
         const stored = localStorage.getItem(READER_MODE_KEY);
         if (stored === 'single' || stored === 'magazine') {
@@ -185,20 +192,28 @@ export function createReader(config) {
             }, { root: thumbnailList, rootMargin: '120px' });
         }
 
-        for (let pageNumber = 1; pageNumber <= view.numPages; pageNumber += 1) {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'viewer-thumbnail';
-            button.dataset.page = String(pageNumber);
-            button.setAttribute('aria-label', `Go to page ${pageNumber}`);
-            button.innerHTML = `<canvas aria-hidden="true"></canvas><span>Page ${pageNumber}</span>`;
-            button.addEventListener('click', () => {
-                if (!view.thumbnailObserver) renderThumbnail(button);
-                goTo(pageNumber);
+        // One row per spread, mirroring the reader's own grouping: a row holds
+        // the spread's pages side by side (or a lone page), so the bottom sheet
+        // reads like a table of contents instead of a long single-file strip.
+        view.spreads.forEach((spread) => {
+            const row = document.createElement('div');
+            row.className = 'viewer-thumbnail-spread';
+            spread.forEach((pageNumber) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'viewer-thumbnail';
+                button.dataset.page = String(pageNumber);
+                button.setAttribute('aria-label', `Go to page ${pageNumber}`);
+                button.innerHTML = `<canvas aria-hidden="true"></canvas><span>Page ${pageNumber}</span>`;
+                button.addEventListener('click', () => {
+                    if (!view.thumbnailObserver) renderThumbnail(button);
+                    goTo(pageNumber);
+                });
+                row.append(button);
+                view.thumbnailObserver?.observe(button);
             });
-            thumbnailList.append(button);
-            view.thumbnailObserver?.observe(button);
-        }
+            thumbnailList.append(row);
+        });
 
         updateControls();
     }
@@ -346,6 +361,10 @@ export function createReader(config) {
         const target = Math.min(Math.max(1, pageNumber), view.numPages);
         view.page = target;
         view.spreadIndex = spreadIndexForPage(target);
+        // A zoomed-in stage can be scrolled sideways; land every page turn on
+        // the new spread's top-left corner instead of inheriting the old scroll.
+        stage.scrollLeft = 0;
+        stage.scrollTop = 0;
         updateControls();
         renderSpread();
         onNavigate?.(view, (view.spreads[view.spreadIndex] ?? []).includes(view.numPages));

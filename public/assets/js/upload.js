@@ -1,11 +1,8 @@
-// Keep upload metadata and the reader on the same vendored PDF.js build
-// (public/assets/pdfjs/, served from this origin).
-import * as pdfjsLib from '../pdfjs/pdf.min.mjs';
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-    '../pdfjs/pdf.worker.min.mjs',
-    import.meta.url
-).href;
+// Upload tab behaviour: drop-zone file handling, per-file rows with upload
+// progress, and the review form's periodicity-driven date controls. PDF.js is
+// no longer used here — metadata and covers are not read from the PDFs any
+// more; the admin fills the review rows by hand. Files are sent one per
+// request (see onSubmit) so each row can report its own progress.
 
 const MAX_FILES = 5;
 let selected = [];
@@ -22,15 +19,61 @@ function setAlert(message) {
     box.hidden = message === '';
 }
 
+/** Replace the alert box with a list of messages (an empty list hides it). */
+function showErrors(errors) {
+    const box = document.getElementById('upload-alert');
+    if (!box) return;
+    box.textContent = '';
+    errors.forEach((error) => {
+        const p = document.createElement('p');
+        p.textContent = error;
+        box.append(p);
+    });
+    box.hidden = errors.length === 0;
+}
+
 function isPdf(file) {
     return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
 }
 
-function updateCount() {
-    const el = document.getElementById('file-count');
-    if (el) {
-        el.textContent = selected.length ? `${selected.length} of ${MAX_FILES} selected` : '';
-    }
+function formatSize(bytes) {
+    if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(1)} MB`;
+    if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${bytes} B`;
+}
+
+// ---------- File list ----------
+
+// Lucide "file-text" glyph, drawn with the same stroke conventions as the
+// .icon house style (the CSS classes carry the stroke properties).
+const PDF_ICON = '<svg class="upload-file__icon" viewBox="0 0 24 24" aria-hidden="true">'
+    + '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>'
+    + '<path d="M14 2v4a2 2 0 0 0 2 2h4"/>'
+    + '<path d="M10 9H8"/>'
+    + '<path d="M16 13H8"/>'
+    + '<path d="M16 17H8"/></svg>';
+
+function renderFileList() {
+    const list = document.getElementById('file-list');
+    if (!list) return;
+    list.classList.remove('is-uploading');
+    list.textContent = '';
+    selected.forEach((file, index) => {
+        const row = document.createElement('li');
+        row.className = 'upload-file';
+        row.dataset.index = String(index);
+        row.innerHTML = PDF_ICON
+            + '<span class="upload-file__body">'
+            + '<span class="upload-file__name"></span>'
+            + '<span class="upload-file__meta"></span>'
+            + '<span class="upload-file__track"><span class="upload-file__bar"></span></span>'
+            + '</span>'
+            + '<span class="upload-file__pct"></span>';
+        // The file name goes through textContent, never innerHTML.
+        row.querySelector('.upload-file__name').textContent = file.name;
+        row.querySelector('.upload-file__meta').textContent = formatSize(file.size);
+        list.append(row);
+    });
 }
 
 function acceptFiles(list) {
@@ -56,125 +99,140 @@ function acceptFiles(list) {
     const dt = new DataTransfer();
     files.forEach((f) => dt.items.add(f));
     input.files = dt.files;
-    updateCount();
+    renderFileList();
 }
 
-function clean(value) {
-    return typeof value === 'string' ? value.trim().slice(0, 200) : '';
+// ---------- Per-file upload ----------
+
+/** Per-file error messages the server renders into an upload response. */
+function extractAlertErrors(html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    return Array.from(doc.querySelectorAll('#upload-alert p'))
+        .map((p) => p.textContent.trim())
+        .filter((text) => text !== '');
 }
 
-function parsePdfDate(raw) {
-    // PDF date format: D:YYYYMMDDHHmmSS...
-    const m = /^D:(\d{4})(\d{2})(\d{2})/.exec(raw || '');
-    if (!m) return '';
-    const y = Number(m[1]);
-    const mo = Number(m[2]);
-    const d = Number(m[3]);
-    const date = new Date(Date.UTC(y, mo - 1, d));
-    const valid = date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d;
-    return valid ? `${m[1]}-${m[2]}-${m[3]}` : '';
-}
+/**
+ * POST one file as its own issue_upload request and resolve with the parsed
+ * response. XMLHttpRequest rather than fetch so the row can report upload
+ * progress; the file travels as pdfs[] so the server sees the same array
+ * shape a multi-file form post would produce.
+ */
+function uploadFile(url, csrf, file, row) {
+    return new Promise((resolve) => {
+        const xhr = new XMLHttpRequest();
+        const body = new FormData();
+        body.append('action', 'issue_upload');
+        body.append('_csrf', csrf);
+        body.append('pdfs[]', file, file.name);
 
-async function readMetadata(file) {
-    const empty = { title: '', author: '', issue_date: '', page_count: 0, cover: '' };
-    let loadingTask = null;
-    let doc = null;
-    try {
-        loadingTask = pdfjsLib.getDocument({
-            data: new Uint8Array(await file.arrayBuffer()),
-            isImageDecoderSupported: false,
+        const bar = row?.querySelector('.upload-file__bar');
+        const pct = row?.querySelector('.upload-file__pct');
+
+        xhr.open('POST', url, true);
+        xhr.upload.addEventListener('progress', (event) => {
+            if (!event.lengthComputable || !bar || !pct) return;
+            const percent = Math.min(100, Math.round((event.loaded / event.total) * 100));
+            bar.style.width = `${percent}%`;
+            pct.textContent = `${percent}%`;
         });
-        doc = await loadingTask.promise;
-        const metadata = { ...empty, page_count: doc.numPages };
-        try {
-            const { info } = await doc.getMetadata();
-            metadata.title = clean(info && info.Title);
-            metadata.author = clean(info && info.Author);
-            metadata.issue_date = parsePdfDate(info && info.CreationDate);
-        } catch (err) {
-            console.warn(`Metadata unavailable for ${file.name}`, err);
-        }
-        try {
-            const page = await doc.getPage(1);
-            const baseViewport = page.getViewport({ scale: 1 });
-            let scale = Math.min(400 / baseViewport.width, 1200 / baseViewport.height);
-            const canvas = document.createElement('canvas');
-            const context = canvas.getContext('2d');
-            if (!context) throw new Error('Canvas rendering is unavailable.');
-
-            for (let attempt = 0; attempt < 4; attempt++) {
-                const viewport = page.getViewport({ scale });
-                canvas.width = Math.max(1, Math.floor(viewport.width));
-                canvas.height = Math.max(1, Math.floor(viewport.height));
-                context.fillStyle = '#fff';
-                context.fillRect(0, 0, canvas.width, canvas.height);
-                await page.render({ canvasContext: context, viewport }).promise;
-                metadata.cover = canvas.toDataURL('image/jpeg', 0.65);
-                if (metadata.cover.length <= 200 * 1024) break;
-                metadata.cover = '';
-                scale *= 0.75;
+        xhr.addEventListener('load', () => {
+            if (xhr.status < 200 || xhr.status >= 300) {
+                if (pct) pct.textContent = '—';
+                resolve({ ok: false, html: null, errors: [`Upload failed (HTTP ${xhr.status}).`] });
+                return;
             }
-            page.cleanup();
-            canvas.width = 0;
-            canvas.height = 0;
-        } catch (err) {
-            console.warn(`Cover unavailable for ${file.name}`, err);
-        }
-        return metadata;
-    } catch (err) {
-        console.warn(`Metadata unavailable for ${file.name}`, err);
-        return empty;
-    } finally {
-        if (loadingTask) await loadingTask.destroy();
-    }
+            if (bar) bar.style.width = '100%';
+            if (pct) pct.textContent = '100%';
+            resolve({ ok: true, html: xhr.responseText, errors: extractAlertErrors(xhr.responseText) });
+        });
+        xhr.addEventListener('error', () => {
+            if (pct) pct.textContent = '—';
+            resolve({ ok: false, html: null, errors: ['Upload failed. Check your connection and try again.'] });
+        });
+        xhr.addEventListener('abort', () => {
+            if (pct) pct.textContent = '—';
+            resolve({ ok: false, html: null, errors: [`Upload of ${file.name} was interrupted.`] });
+        });
+        xhr.send(body);
+    });
 }
 
 async function onSubmit(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const button = form.querySelector('button[type="submit"]');
+    const list = document.getElementById('file-list');
 
     if (selected.length === 0) {
         setAlert('Choose at least one PDF.');
         return;
     }
 
+    const csrf = form.querySelector('input[name="_csrf"]')?.value ?? '';
+    const url = form.getAttribute('action') || window.location.href;
+
     button.disabled = true;
-    setAlert('Reading PDF metadata…');
+    setAlert('');
+    list?.classList.add('is-uploading');
+
+    const errors = [];
+    let lastHtml = null;
 
     try {
-        const metas = [];
-        for (const file of selected) {
-            metas.push(await readMetadata(file));
+        // One request per file, in order: each row shows its own progress,
+        // and a file the server rejects does not sink the rest of the batch.
+        // Every response re-renders the whole Upload tab, so the last one
+        // carries all review forms; the earlier responses are only mined for
+        // their error messages.
+        for (let index = 0; index < selected.length; index += 1) {
+            const row = list?.querySelector(`.upload-file[data-index="${index}"]`);
+            const result = await uploadFile(url, csrf, selected[index], row);
+            errors.push(...result.errors);
+            if (result.html !== null) lastHtml = result.html;
         }
-
-        const body = new FormData(form);
-        body.set('meta', JSON.stringify(metas));
-
-        const response = await fetch(form.getAttribute('action') || window.location.href, {
-            method: 'POST',
-            body,
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'fetch' },
-        });
-
-        if (!response.ok) {
-            setAlert(`Upload failed (HTTP ${response.status}).`);
-            return;
-        }
-
-        // Swap in the server-rendered review forms, then rebind.
-        const html = await response.text();
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        document.body.replaceWith(doc.body);
-        init();
     } catch (err) {
         console.error(err);
-        setAlert('Upload failed. Check your connection and try again.');
-    } finally {
-        const current = document.querySelector('#upload-form button[type="submit"]');
-        if (current) current.disabled = false;
+        errors.push('Upload failed. Check your connection and try again.');
     }
+
+    list?.classList.remove('is-uploading');
+
+    if (lastHtml === null) {
+        // No usable page came back: keep what is on screen and report.
+        button.disabled = false;
+        showErrors(errors);
+        return;
+    }
+
+    // Swap in the server-rendered review forms, then rebind. The swapped page
+    // only carries the last file's errors, so the aggregated list replaces it.
+    const doc = new DOMParser().parseFromString(lastHtml, 'text/html');
+    document.body.replaceWith(doc.body);
+    init();
+    showErrors(errors);
+}
+
+// ---------- Review forms ----------
+
+function initReviewForms() {
+    document.querySelectorAll('.review-publication').forEach((publication) => {
+        const fieldset = publication.closest('fieldset');
+        const monthlyFields = fieldset?.querySelector('[data-review-date-monthly]');
+        const date = fieldset?.querySelector('.review-issue-date');
+        if (!monthlyFields || !date) return;
+        const syncDateInput = () => {
+            // Monthly issues edit with MM/YYYY selects; irregular ones with a
+            // date input (same pattern as the admin issue form). Both are
+            // always posted; the server reads the pair that matches the
+            // chosen publication's periodicity.
+            const monthly = publication.selectedOptions[0]?.dataset.periodicity === 'monthly';
+            monthlyFields.hidden = !monthly;
+            date.hidden = monthly;
+        };
+        publication.addEventListener('change', syncDateInput);
+        syncDateInput();
+    });
 }
 
 function init() {
@@ -198,21 +256,8 @@ function init() {
         form.addEventListener('submit', onSubmit);
     }
 
-    document.querySelectorAll('.review-publication').forEach((publication) => {
-        const date = publication.closest('fieldset')?.querySelector('.review-issue-date');
-        if (!date) return;
-        const syncDateInput = () => {
-            const monthly = publication.selectedOptions[0]?.dataset.periodicity === 'monthly';
-            const oldValue = date.value;
-            date.type = monthly ? 'month' : 'date';
-            if (monthly && /^\d{4}-\d{2}-\d{2}$/.test(oldValue)) date.value = oldValue.slice(0, 7);
-            if (!monthly && /^\d{4}-\d{2}$/.test(oldValue)) date.value = `${oldValue}-01`;
-        };
-        publication.addEventListener('change', syncDateInput);
-        syncDateInput();
-    });
-
-    updateCount();
+    initReviewForms();
+    renderFileList();
 }
 
 // Stop the browser from opening a PDF dropped outside the zone.

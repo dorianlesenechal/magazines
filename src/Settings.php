@@ -8,6 +8,16 @@ declare(strict_types=1);
 final class Settings
 {
     /**
+     * Builds the settings key of a per-user preference. User-scoped rows
+     * ("user:<id>:<name>") never collide with the global keys read by the
+     * mailer, auth and the updater, so both can live in one table.
+     */
+    public static function userKey(int $userId, string $name): string
+    {
+        return 'user:' . $userId . ':' . $name;
+    }
+
+    /**
      * Returns the value for a key, or the default when absent.
      */
     public static function get(string $key, ?string $default = null): ?string

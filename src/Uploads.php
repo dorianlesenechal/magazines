@@ -24,32 +24,15 @@ final class Uploads
     }
 
     /**
-     * Decodes the JSON metadata sent by upload.js (one object per file, same order as the input).
-     *
-     * @return list<array<string,mixed>>
-     */
-    public static function parseMeta(string $json): array
-    {
-        $data = json_decode($json, true);
-        if (!is_array($data)) {
-            return [];
-        }
-
-        $out = [];
-        foreach (array_values($data) as $item) {
-            $out[] = is_array($item) ? $item : [];
-        }
-        return $out;
-    }
-
-    /**
      * Validates and stores up to MAX_FILES PDFs. Returns one temp id per stored file.
      *
+     * No metadata is collected with the files any more: the review form is
+     * filled in by hand (see the Upload tab in settings.php).
+     *
      * @param array{name?: mixed, tmp_name?: mixed, error?: mixed, size?: mixed} $files $_FILES['pdfs']
-     * @param list<array<string,mixed>> $meta  Prefill data keyed by input index
      * @return array{items: list<array{index:int,temp_id:string,name:string}>, errors: list<string>}
      */
-    public static function store(array $files, array $meta = []): array
+    public static function store(array $files): array
     {
         $names = is_array($files['name'] ?? null) ? $files['name'] : [];
 
@@ -114,7 +97,6 @@ final class Uploads
                 'name' => $name,
                 'size' => $size,
                 'created_at' => time(),
-                'meta' => self::cleanMeta($meta[$i] ?? []),
             ];
 
             $items[] = ['index' => $i, 'temp_id' => $tempId, 'name' => $name];
@@ -180,35 +162,5 @@ final class Uploads
     public static function forget(string $tempId): void
     {
         unset($_SESSION[self::SESSION_KEY][$tempId]);
-    }
-
-    /** @return array{title:string,author:string,issue_date:string,page_count:int,cover:string} */
-    private static function cleanMeta(array $m): array
-    {
-        $str = static fn(mixed $v): string => is_string($v) ? mb_substr(trim($v), 0, 200) : '';
-
-        $date = $str($m['issue_date'] ?? null);
-        if ($date !== '') {
-            $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
-            if ($parsed === false || $parsed->format('Y-m-d') !== $date) {
-                $date = '';
-            }
-        }
-
-        $pages = filter_var($m['page_count'] ?? 0, FILTER_VALIDATE_INT);
-        $cover = $m['cover'] ?? '';
-        if (!is_string($cover)
-            || strlen($cover) > 1024 * 1024
-            || preg_match('/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/D', $cover) !== 1) {
-            $cover = '';
-        }
-
-        return [
-            'title' => $str($m['title'] ?? null),
-            'author' => $str($m['author'] ?? null),
-            'issue_date' => $date,
-            'page_count' => is_int($pages) && $pages >= 0 ? $pages : 0,
-            'cover' => $cover,
-        ];
     }
 }

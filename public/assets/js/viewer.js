@@ -1,8 +1,8 @@
 // Logged-in reader entry point. The spread model, rendering, thumbnails,
 // zoom/fit, navigation and standard control wiring all live in the shared
 // reader-core.js engine; this file only supplies the page's DOM, the account
-// configuration, and the behaviours that exist solely here: progress saving,
-// read-status updates and the share-link copy button.
+// configuration, and the behaviours that exist solely here: the back button,
+// progress saving, read-status updates and the share-link copy button.
 // Bare specifier: viewer.php's <head> renders an import map resolving
 // "reader-core" to the mtime-cache-busted reader-core.js URL, so this shared
 // engine is never served stale after a deploy (same guarantee as ?v= assets).
@@ -120,6 +120,18 @@ function updateStatusButton(v) {
 
 btnStatus.addEventListener('click', () => {
     setStatus(view, view.status === 'read' ? 'unread' : 'read');
+});
+
+// Back returns to the screen the reader was opened from (library, a
+// publication page, …). history.length only counts this tab's entries, so a
+// reader opened directly (e.g. in a new tab) falls back to the library.
+const btnBack = document.getElementById('btn-back');
+btnBack?.addEventListener('click', () => {
+    if (window.history.length > 1) {
+        window.history.back();
+    } else {
+        window.location.assign(btnBack.dataset.fallback);
+    }
 });
 
 const shareCopyButton = document.getElementById('share-copy');

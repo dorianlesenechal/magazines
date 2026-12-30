@@ -88,9 +88,14 @@ $title     = $issue['publication_name'] . ' — ' . $issue['issue_number'];
 $pdfUrl    = $basePath . '/pdf.php?id=' . $issueId;
 $publicationUrl = $basePath . '/publication?id=' . (int) $issue['publication_id'];
 $endpoint  = $basePath . '/api/reading-state.php';
+
+// The logged-in reader is always dark: theme-head.php turns this into the
+// dark-only color-scheme hint, and <html> below carries the matching
+// data-force-theme attribute that theme.js honours.
+$forceNightTheme = true;
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en" data-force-theme="night">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -115,9 +120,13 @@ $endpoint  = $basePath . '/api/reading-state.php';
       data-page-count="<?= htmlspecialchars((string) $pageCount, ENT_QUOTES, 'UTF-8') ?>">
 
     <header class="viewer__toolbar">
-        <a class="btn btn--icon" href="<?= htmlspecialchars($basePath . '/library', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" aria-label="Back to library">
+        <?php // Back returns to the screen the reader was opened from (library,
+              // a publication page, …); viewer.js prefers history.back() and
+              // falls back to the library for a reader opened directly. ?>
+        <button type="button" class="btn btn--icon" id="btn-back" aria-label="Go back"
+                data-fallback="<?= htmlspecialchars($basePath . '/library', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-        </a>
+        </button>
 
         <div class="viewer__title">
             <a class="viewer__pub" href="<?= htmlspecialchars($publicationUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"><?= htmlspecialchars($issue['publication_name'], ENT_QUOTES, 'UTF-8') ?></a>

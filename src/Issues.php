@@ -156,9 +156,10 @@ final class Issues
      * Parses the date formats the issue forms can produce and returns it as
      * canonical ISO (Y-m-d), or null when it cannot be understood.
      *
-     * Date and month inputs normally submit ISO values (YYYY-MM-DD, or
-     * YYYY-MM for month pickers), but browsers without date-input support
-     * degrade them to plain text fields, where D/M/YYYY is common. Those are
+     * The upload review form submits MM/YYYY for monthly publications (or
+     * DD/MM/YYYY for day-level ones) from a plain text field; ISO values
+     * (YYYY-MM-DD, YYYY-MM) still arrive from date inputs with browser
+     * support, and D/M/YYYY from browsers that degrade them to text. All are
      * accepted rather than rejected, so a date the user did enter is not
      * lost to a format mismatch.
      */
@@ -173,6 +174,8 @@ final class Issues
             ['!Y-m-d', 'Y-m-d'],
             ['!Y-m', 'Y-m'],
             ['!d/m/Y', 'd/m/Y'],
+            ['!m/Y', 'm/Y'],
+            ['!n/Y', 'n/Y'],
         ];
         foreach ($formats as [$parseFormat, $checkFormat]) {
             $parsed = DateTimeImmutable::createFromFormat($parseFormat, $date);

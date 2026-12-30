@@ -2,8 +2,9 @@
 // thumbnails, zoom/fit, navigation and control wiring — comes from the shared
 // reader-core.js engine. There are no account concerns here (no reading state,
 // no progress, no status, no share form), so this file only supplies the DOM
-// and the token-gated PDF URL. The appearance control in the toolbar is a
-// [data-theme-select] that theme.js wires and persists automatically.
+// and the token-gated PDF URL. The reader is always dark — share.php forces
+// the night theme (data-force-theme on <html>, honoured by theme.js), so the
+// toolbar carries no appearance control.
 // Bare specifier: share.php's <head> renders an import map resolving
 // "reader-core" to the mtime-cache-busted reader-core.js URL, so this shared
 // engine is never served stale after a deploy (same guarantee as ?v= assets).

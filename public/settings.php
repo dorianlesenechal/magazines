@@ -80,6 +80,16 @@ function saveReviewed(array $rows): array
             if ($publication === false) {
                 $rowError = 'Publication not found.';
             } else {
+                // Monthly rows edit the date as MM/YYYY selects (the admin
+                // issue form's pattern): resolve the active pair server-side
+                // before periodicity validation, the same way it does.
+                if ($publication['periodicity'] === 'monthly') {
+                    $month = filter_var($row['issue_month'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
+                    $year = filter_var($row['issue_year'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
+                    $issueDate = ($month !== false && $year !== false)
+                        ? sprintf('%04d-%02d', $year, $month)
+                        : '';
+                }
                 try {
                     $issueDate = Issues::normaliseDate($issueDate, (string) $publication['periodicity']);
                 } catch (IssueException $ex) {
@@ -93,26 +103,10 @@ function saveReviewed(array $rows): array
         }
 
         if ($rowError === null) {
-            $warning = null;
             try {
-                $cover = null;
-                $coverMime = null;
-                $coverDataUrl = $pending['meta']['cover'] ?? '';
-                if (is_string($coverDataUrl) && $coverDataUrl !== '') {
-                    $encoded = substr($coverDataUrl, strlen('data:image/jpeg;base64,'));
-                    $coverBytes = base64_decode($encoded, true);
-                    if ($coverBytes !== false) {
-                        try {
-                            $processed = Images::process($coverBytes);
-                            $cover = $processed['data'];
-                            $coverMime = $processed['mime'];
-                        } catch (RuntimeException $ex) {
-                            error_log('Cover extraction failed for ' . $label . ': ' . $ex->getMessage());
-                            $warning = "{$label}: the issue was saved, but its cover could not be processed.";
-                        }
-                    }
-                }
-
+                // Covers are no longer extracted from uploads; the columns
+                // stay in the insert as NULL (the admin issue form still sets
+                // them when editing an issue).
                 $insStmt->execute([
                     $publicationId,
                     $issueNumber,
@@ -121,15 +115,12 @@ function saveReviewed(array $rows): array
                     $title,
                     $pending['file'], // random file name, resolved inside storage/pdfs
                     $pageCount,
-                    $cover,
-                    $coverMime,
+                    null,
+                    null,
                 ]);
                 Uploads::forget($tempId);
                 unset($rowValues[$tempId]);
                 $saved++;
-                if ($warning !== null) {
-                    $errors[] = $warning;
-                }
                 continue;
             } catch (PDOException $ex) {
                 if ($ex->getCode() === '23000') {
@@ -148,36 +139,52 @@ function saveReviewed(array $rows): array
 }
 
 /**
- * Field values for one review form: submitted values if present, otherwise PDF.js/session prefill.
+ * Field values for one review form: the submitted (failed-save) row if
+ * present, otherwise blank — nothing is prefilled from the PDF any more,
+ * the admin fills the rows by hand.
  *
- * @param array<string,mixed> $pending
+ * @param array<string,mixed> $pending Unused; kept for the call sites.
  * @param array<string,array<string,mixed>> $rowValues
  * @return array<string,mixed>
  */
 function fieldValues(array $pending, string $tempId, array $rowValues): array
 {
-    if (isset($rowValues[$tempId])) {
-        $row = $rowValues[$tempId];
-        // Re-render only dates the browser's date input can parse: a value it
-        // would silently drop (for example D/M/YYYY from a degraded input)
-        // becomes its ISO form, or blank when it cannot be understood.
-        $row['issue_date'] = Issues::toIsoDate(postString($row['issue_date'] ?? null)) ?? '';
-        return $row;
+    if (!isset($rowValues[$tempId])) {
+        return [
+            'publication_id' => '',
+            'issue_number' => '',
+            'issue_date' => '',
+            'issue_month' => '',
+            'issue_year' => '',
+            'title' => '',
+            'is_special' => '',
+            'page_count' => '',
+        ];
     }
 
-    $m = $pending['meta'] ?? [];
+    $row = $rowValues[$tempId];
+    // Normalise every field to a trimmed string: the review forms are
+    // re-rendered from these values, and a non-string (an injected array,
+    // say) must not reach the escaping helpers as one.
+    foreach ($row as $field => $value) {
+        $row[$field] = postString($value);
+    }
 
-    // The title starts blank so the "Publication - MM/YYYY" default applies;
-    // special issues get a typed title instead.
-    return [
-        'publication_id' => '',
-        'issue_number' => '',
-        'issue_date' => $m['issue_date'] ?? '',
-        'title' => '',
-        'is_special' => '',
-        'page_count' => ($m['page_count'] ?? 0) ?: '',
-        'author' => $m['author'] ?? '',
-    ];
+    // Re-render only dates the review form's controls can show: the ISO date
+    // feeds the date input, and the month/year selects prefer the posted pair
+    // (a monthly row posts blank date inputs) and otherwise derive from it.
+    $row['issue_date'] = Issues::toIsoDate($row['issue_date'] ?? '') ?? '';
+    $month = filter_var($row['issue_month'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
+    $year = filter_var($row['issue_year'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
+    if ($month !== false && $year !== false) {
+        $row['issue_month'] = sprintf('%02d', $month);
+        $row['issue_year'] = (string) $year;
+    } else {
+        $row['issue_month'] = $row['issue_date'] === '' ? '' : substr($row['issue_date'], 5, 2);
+        $row['issue_year'] = $row['issue_date'] === '' ? '' : substr($row['issue_date'], 0, 4);
+    }
+
+    return $row;
 }
 
 $user = Auth::requireLogin();
@@ -332,6 +339,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $userPdo->prepare('DELETE FROM user_issue_state WHERE user_id = ?')->execute([$targetId]);
                 $userPdo->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$targetId]);
                 $userPdo->prepare('DELETE FROM reset_requests WHERE user_id = ?')->execute([$targetId]);
+                // Per-user display preferences (theme, reader layout) live in
+                // the settings table under "user:<id>:…" keys; drop them with
+                // the account. The id is an integer, so the LIKE pattern is
+                // safe, and the "user:" prefix cannot collide with global keys.
+                $userPdo->prepare('DELETE FROM settings WHERE `key` LIKE ?')->execute(['user:' . $targetId . ':%']);
                 $userPdo->prepare('DELETE FROM users WHERE id = ?')->execute([$targetId]);
                 $userPdo->commit();
             } catch (Throwable $e) {
@@ -522,6 +534,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: settings.php');
             exit;
         } elseif ($action === 'save_display') {
+            // Per-user display preferences live in the settings table under
+            // user-scoped keys (see Settings::userKey), so they follow the
+            // account on every device. Invalid values fall back to the
+            // defaults the rest of the app assumes.
+            $theme = (string) ($_POST['theme'] ?? '');
+            $readerMode = (string) ($_POST['reader_mode'] ?? '');
+            if (!in_array($theme, ['day', 'night', 'system'], true)) {
+                $theme = 'system';
+            }
+            if (!in_array($readerMode, ['magazine', 'single'], true)) {
+                $readerMode = 'magazine';
+            }
+            try {
+                Settings::set(Settings::userKey((int) $user['id'], 'theme'), $theme);
+                Settings::set(Settings::userKey((int) $user['id'], 'reader_mode'), $readerMode);
+            } catch (PDOException $e) {
+                app_log_throwable($e);
+                $_SESSION['flash'] = ['type' => 'error', 'text' => 'Display settings could not be saved. Please try again.'];
+                header('Location: settings.php');
+                exit;
+            }
             $_SESSION['flash'] = ['type' => 'success', 'text' => 'Display settings saved.'];
             header('Location: settings.php');
             exit;
@@ -582,8 +615,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // PDFs for review; 'issue_save' validates and inserts the reviewed rows.
     if (in_array($action, $uploadActions, true)) {
         if ($action === 'issue_upload') {
-            $meta = Uploads::parseMeta(is_string($_POST['meta'] ?? null) ? $_POST['meta'] : '[]');
-            $result = Uploads::store($_FILES['pdfs'] ?? [], $meta);
+            $result = Uploads::store($_FILES['pdfs'] ?? []);
             $uploadErrors = $result['errors'];
         } elseif ($action === 'issue_save') {
             $rows = $_POST['issues'] ?? [];
@@ -602,6 +634,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $shares = IssueShares::allForUser((int) $user['id']);
 $myId = (int) $user['id'];
+
+// Per-user display preferences for the Display section (General tab); the
+// save_display action above writes the same user-scoped keys.
+$displayTheme = Settings::get(Settings::userKey($myId, 'theme'), 'system');
+if (!in_array($displayTheme, ['day', 'night', 'system'], true)) {
+    $displayTheme = 'system';
+}
+$displayReaderMode = Settings::get(Settings::userKey($myId, 'reader_mode'), 'magazine');
+if (!in_array($displayReaderMode, ['magazine', 'single'], true)) {
+    $displayReaderMode = 'magazine';
+}
+
 $users = [];
 if ($tab === 'users') {
     $users = Db::pdo()->query('SELECT id, username, email, role, created_at FROM users ORDER BY created_at DESC, id DESC')
@@ -618,6 +662,9 @@ if ($tab === 'upload') {
     $pubStmt->execute();
     $uploadPublications = $pubStmt->fetchAll(PDO::FETCH_ASSOC);
     $uploadMaxMb = (int) (getenv('UPLOAD_MAX_MB') ?: 100);
+    // Month/year select range for the review form's MM/YYYY editing, matching
+    // the admin issue form (plus any year a re-rendered row needs).
+    $uploadYearOptions = range((int) date('Y') - 8, (int) date('Y') + 1);
 }
 $h = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $latestRelease = $_SESSION['github_latest_release'] ?? null;
@@ -657,26 +704,27 @@ Layout::head('Settings', $tab === 'upload' ? 'data-max-mb="' . $uploadMaxMb . '"
 <?php if ($tab === 'general'): ?>
 <section class="settings-section" aria-labelledby="display-heading">
     <h2 id="display-heading">Display</h2>
-    <p class="settings-help">Choose the appearance and reader layout used on this device.</p>
-    <div class="field">
-        <label class="field__label" for="theme-preference">Appearance</label>
-        <select class="select" id="theme-preference" data-theme-select>
-            <option value="day">Day</option>
-            <option value="night">Night</option>
-            <option value="system">System</option>
-        </select>
-    </div>
-    <div class="field">
-        <label class="field__label" for="reader-mode">Reader layout</label>
-        <select class="select" id="reader-mode" data-reader-select>
-            <option value="magazine">Magazine spread</option>
-            <option value="single">Single page</option>
-        </select>
-        <p class="hint">Magazine view shows two pages side by side; the first and last pages are always shown alone.</p>
-    </div>
+    <p class="settings-help">Choose the appearance and reader layout for your account. They are saved to your user settings and follow you on every device.</p>
     <form method="post" action="settings.php">
         <?= Csrf::field() ?>
         <input type="hidden" name="action" value="save_display">
+        <div class="field">
+            <label class="field__label" for="theme-preference">Appearance</label>
+            <select class="select" id="theme-preference" name="theme" data-theme-select>
+                <option value="day"<?= $displayTheme === 'day' ? ' selected' : '' ?>>Day</option>
+                <option value="night"<?= $displayTheme === 'night' ? ' selected' : '' ?>>Night</option>
+                <option value="system"<?= $displayTheme === 'system' ? ' selected' : '' ?>>System</option>
+            </select>
+            <p class="hint">The readers are always night; this choice applies to the rest of the app.</p>
+        </div>
+        <div class="field">
+            <label class="field__label" for="reader-mode">Reader layout</label>
+            <select class="select" id="reader-mode" name="reader_mode" data-reader-select>
+                <option value="magazine"<?= $displayReaderMode === 'magazine' ? ' selected' : '' ?>>Magazine spread</option>
+                <option value="single"<?= $displayReaderMode === 'single' ? ' selected' : '' ?>>Single page</option>
+            </select>
+            <p class="hint">Magazine view shows two pages side by side; the first and last pages are always shown alone.</p>
+        </div>
         <button type="submit" class="btn btn-primary">Save settings</button>
     </form>
 </section>
@@ -862,7 +910,7 @@ Layout::head('Settings', $tab === 'upload' ? 'data-max-mb="' . $uploadMaxMb . '"
 <?php elseif ($tab === 'upload'): ?>
 <section class="settings-section" aria-labelledby="upload-heading">
     <h2 id="upload-heading">Upload issues</h2>
-    <p class="settings-help">Drop PDFs to read their metadata and covers, review the rows, then save them into the library.</p>
+    <p class="settings-help">Drop PDFs, review the rows, then save them into the library.</p>
 
     <div id="upload-alert" class="alert" role="alert" <?= $uploadErrors === [] ? 'hidden' : '' ?>>
         <?php foreach ($uploadErrors as $error): ?>
@@ -888,8 +936,8 @@ Layout::head('Settings', $tab === 'upload' ? 'data-max-mb="' . $uploadMaxMb . '"
             <input id="pdfs" class="visually-hidden" type="file" name="pdfs[]" accept="application/pdf,.pdf" multiple>
         </label>
 
-        <p id="file-count" class="hint" aria-live="polite"></p>
-        <button type="submit" class="button button-primary">Read and review</button>
+        <ul id="file-list" class="upload-files" aria-live="polite"></ul>
+        <button type="submit" class="button button-primary">Upload and review</button>
     </form>
 </section>
 
@@ -901,7 +949,23 @@ Layout::head('Settings', $tab === 'upload' ? 'data-max-mb="' . $uploadMaxMb . '"
         <input type="hidden" name="action" value="issue_save">
 
         <?php foreach ($uploadPending as $tempId => $p): ?>
-            <?php $v = fieldValues($p, (string) $tempId, $uploadRowValues); ?>
+            <?php
+            $v = fieldValues($p, (string) $tempId, $uploadRowValues);
+            // Which date control is active follows the chosen publication's
+            // periodicity, exactly like the admin issue form.
+            $reviewMonthly = false;
+            foreach ($uploadPublications as $pub) {
+                if ((string) $pub['id'] === (string) $v['publication_id'] && $pub['periodicity'] === 'monthly') {
+                    $reviewMonthly = true;
+                    break;
+                }
+            }
+            $reviewYears = $uploadYearOptions;
+            if ($v['issue_year'] !== '' && !in_array((int) $v['issue_year'], $reviewYears, true)) {
+                $reviewYears[] = (int) $v['issue_year'];
+                sort($reviewYears);
+            }
+            ?>
             <fieldset class="review-card">
                 <legend><?= e($p['name']) ?></legend>
 
@@ -922,16 +986,26 @@ Layout::head('Settings', $tab === 'upload' ? 'data-max-mb="' . $uploadMaxMb . '"
                 </label>
 
                 <label>Issue date
-                    <input type="date" class="review-issue-date" name="issues[<?= e($tempId) ?>][issue_date]" value="<?= e($v['issue_date']) ?>" required>
+                    <span class="issue-date-monthly" data-review-date-monthly<?= $reviewMonthly ? '' : ' hidden' ?>>
+                        <select name="issues[<?= e($tempId) ?>][issue_month]" required aria-label="Month">
+                            <?php for ($monthNumber = 1; $monthNumber <= 12; $monthNumber++): ?>
+                                <?php $monthValue = sprintf('%02d', $monthNumber); ?>
+                                <option value="<?= $monthValue ?>"<?= $v['issue_month'] === $monthValue ? ' selected' : '' ?>><?= $monthValue ?></option>
+                            <?php endfor; ?>
+                        </select>
+                        <span aria-hidden="true">/</span>
+                        <select name="issues[<?= e($tempId) ?>][issue_year]" required aria-label="Year">
+                            <?php foreach ($reviewYears as $yearOption): ?>
+                                <option value="<?= $yearOption ?>"<?= $v['issue_year'] === (string) $yearOption ? ' selected' : '' ?>><?= $yearOption ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </span>
+                    <input type="date" class="review-issue-date" name="issues[<?= e($tempId) ?>][issue_date]" value="<?= e($v['issue_date']) ?>" required<?= $reviewMonthly ? ' hidden' : '' ?>>
                 </label>
 
                 <label>Title
                     <input type="text" name="issues[<?= e($tempId) ?>][title]" maxlength="200" value="<?= e($v['title']) ?>"
                            placeholder="Leave blank for the default (publication name and issue date)">
-                </label>
-
-                <label>Author (prefilled, not stored)
-                    <input type="text" value="<?= e($v['author']) ?>" readonly>
                 </label>
 
                 <label>Page count
@@ -1098,26 +1172,9 @@ document.querySelectorAll('.share-copy').forEach((button) => {
     });
 });
 
-// Reader layout is a per-device preference, like the theme: stored in
-// localStorage and read by viewer.js when the reader starts.
-document.querySelectorAll('[data-reader-select]').forEach((select) => {
-    const key = 'ls-eu-newsstand-reader-mode';
-    try {
-        const saved = localStorage.getItem(key);
-        if (saved === 'single' || saved === 'magazine') {
-            select.value = saved;
-        }
-    } catch {
-        // Storage unavailable: keep the default selection.
-    }
-    select.addEventListener('change', () => {
-        try {
-            localStorage.setItem(key, select.value);
-        } catch {
-            // Storage unavailable: the choice applies to this page view only.
-        }
-    });
-});
+// Reader layout and theme are account preferences now: the Display form on
+// the General tab saves them, and theme-head.php renders them as globals the
+// reader and theme.js read — no per-device script needed here.
 </script>
 
 <?php if ($tab === 'upload'): ?>

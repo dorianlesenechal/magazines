@@ -22,7 +22,9 @@ $navItems = [
         'path' => '/library',
         'matches' => ['/library', '/library.php'],
         'mobile' => true,
-        'icon' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+        // Lucide "newspaper" glyph: the newsstand's magazine icon, the same
+        // one the favicon pairs with the dodo.
+        'icon' => '<path d="M15 18h-5"/><path d="M18 14h-8"/><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/><rect width="8" height="4" x="10" y="6" rx="1"/>',
     ],
 ];
 

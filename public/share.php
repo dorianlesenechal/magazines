@@ -7,6 +7,12 @@ header('Referrer-Policy: no-referrer');
 header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store');
 
+// The public reader is always dark, like the logged-in one: theme-head.php
+// turns this into the dark-only color-scheme hint, and <html> below carries
+// the matching data-force-theme attribute that theme.js honours (the toolbar
+// has no appearance control any more).
+$forceNightTheme = true;
+
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
     header('Allow: GET');
     http_response_code(405);
@@ -30,7 +36,7 @@ $pdfUrl = $basePath . '/share-pdf.php?token=' . rawurlencode($token);
 $title = (string) $issue['publication_name'] . ' — ' . (string) $issue['issue_number'];
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en" data-force-theme="night">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -54,12 +60,6 @@ $title = (string) $issue['publication_name'] . ' — ' . (string) $issue['issue_
         </div>
 
         <div class="viewer__controls">
-            <label class="visually-hidden" for="theme-select">Appearance</label>
-            <select class="select viewer__theme-select" id="theme-select" data-theme-select>
-                <option value="system">Auto</option>
-                <option value="day">Light</option>
-                <option value="night">Dark</option>
-            </select>
             <button type="button" class="btn btn--icon" id="btn-thumbnails" aria-label="Show page thumbnails" aria-expanded="false" aria-controls="page-thumbnails">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="8" rx="1"/><rect x="14" y="3" width="7" height="8" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
             </button>
