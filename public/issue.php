@@ -56,8 +56,19 @@ $issue = decorate_issue($issue);
 // Fetch the publication logo for display.
 $logo = Publications::logo((int) $issue['publication_id']);
 
-// Format the full date label (day-level for the detail page).
-$dateFull = (new DateTimeImmutable((string) $issue['issue_date']))->format('j M Y');
+// Format the date label at the publication's natural granularity — the
+// same split dateLabel() uses site-wide, in the detail page's fuller
+// style: day-level (29 December 2026) for daily, weekly and irregular
+// issues, whose dates are entered to the day; month-level (December
+// 2026) for monthly and quarterly; year-level (2026) for yearly. Monthly
+// dates are stored padded to the 1st (normaliseDate), so showing the day
+// there would invent one.
+$dateFormat = match ((string) $issue['periodicity']) {
+    'monthly', 'quarterly' => 'F Y',
+    'yearly' => 'Y',
+    default => 'j M Y',
+};
+$dateFull = (new DateTimeImmutable((string) $issue['issue_date']))->format($dateFormat);
 
 return View::render('issue', [
     'title' => ($issue['title'] ?: $issue['issue_number']) . ' · ' . $issue['publication_name'],

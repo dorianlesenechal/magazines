@@ -1231,12 +1231,13 @@ button {
 /* "Latest news" row (home page): article cards from the RSS/Atom feed
    configured in the Administration tab. Same card surface, shadow and
    hover growth as the "New issues" carousel, but rectangular slides: a
-   5:4 cover image (centre-cropped, flat fill when the remote image is
+   16:9 cover image (centre-cropped, flat fill when the remote image is
    missing or fails), then the title (bold, 2 lines), the abstract (2 lines)
    and the publishing site. The slides run 50% wider than the issue
-   carousel's and the cover is 20% shorter than square, giving the title
-   and abstract more room. The whole card opens the article in a new tab;
-   the round out-link button at the track's end opens the feed reader. */
+   carousel's; the cover is a short 16:9 strip so the card reads text-led —
+   with a bigger title and clear air between image, title and abstract. The
+   whole card opens the article in a new tab; the round out-link button at
+   the track's end opens the feed reader. */
 
 /* 50% wider than .new-issue__grid > li's clamp(12rem, 60vw, 16rem); the
    out-link and empty-state slides keep the standard width so the round
@@ -1249,7 +1250,7 @@ button {
   display: grid;
   grid-template-rows: auto 1fr;
   height: 100%;
-  gap: var(--space-2);
+  gap: var(--space-4);
   padding: var(--space-3);
   border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
@@ -1268,9 +1269,9 @@ button {
 .news-card__cover {
   display: grid;
   place-items: center;
-  /* 5:4 instead of square — a 20% shorter image leaves more of the card
-     for the title and abstract. */
-  aspect-ratio: 5 / 4;
+  /* 16:9 — a short image strip: the image stays a supporting element while
+     the title and abstract lead the card. */
+  aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: var(--radius-md);
   background: var(--color-fill);
@@ -1287,7 +1288,7 @@ button {
 
 .news-card__body {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
   align-content: start;
   min-width: 0;
 }
@@ -1302,6 +1303,7 @@ button {
 }
 
 .news-card__title {
+  font-size: var(--text-title-3);
   font-weight: var(--weight-bold);
   line-height: 1.3;
   letter-spacing: 0.01em;
@@ -2167,7 +2169,10 @@ button {
   margin: 0;
 }
 
-.admin-form > label.checkbox {
+/* Checkbox labels keep the box beside its text on one line; the review
+   card's checkbox used to inherit the stacked grid-label layout. */
+.admin-form > label.checkbox,
+.review-card > label.checkbox {
   display: flex;
   align-items: center;
 }
@@ -2538,6 +2543,44 @@ button {
   padding: 0 var(--space-2);
   color: var(--color-label);
   font-weight: var(--weight-semibold);
+}
+
+/* Format hint inside the issue date boxes — the upload review card and
+   the admin edit-issue form share this pattern. Native date/month inputs
+   ignore the placeholder attribute, so the expected format is an overlay
+   sibling of the input: grey like the input's own text, click-through,
+   and present only while the field is empty and unfocused (an empty
+   required input is :invalid). The wrapper keeps the hint aligned with
+   the input; each form's script hides the wrapper together with the
+   hidden input, so an empty one never leaves a gap row in the label
+   grid. */
+.date-hint-wrap {
+  position: relative;
+  display: grid;
+}
+
+.date-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  color: var(--color-label-secondary);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.date-hint-wrap input:not([hidden]):required:invalid:not(:focus) ~ .date-hint {
+  opacity: 1;
+}
+
+/* WebKit draws its own grey locale-formatted segments ("mm/dd/yyyy" and
+   friends) inside an empty date/month input; mute them while the field is
+   empty and unfocused so the hint above is the only format text on screen.
+   Firefox shows bare segment underlines without text and needs no muting. */
+.date-hint-wrap input:invalid:not(:focus)::-webkit-datetime-edit {
+  color: transparent;
 }
 
 @media (max-width: 600px) {

@@ -87,13 +87,31 @@ final class Issues
     }
 
     /**
-     * @param array{publication_id:int|string, issue_number:string, issue_date:string, is_special:bool, title:string} $data
+     * @param array{publication_id:int|string, issue_number:string, issue_date:string, is_special:bool, title:string, page_count?:int|string} $data
      *        An empty title falls back to the default from defaultTitle().
+     *        page_count is optional; when supplied it must be a whole number
+     *        of at least 0 (an empty string counts as 0, matching the upload
+     *        review flow). Absent leaves the stored value untouched.
      * @param array{blob:string, mime:string}|null $cover  null keeps the existing cover
      */
     public static function update(int $id, array $data, ?array $cover): void
     {
         $v = self::normalise($data);
+
+        // normalise() leaves page_count out, so only touch the column when
+        // the caller supplied the field (the edit form does); other callers
+        // keep whatever is stored.
+        $hasPageCount = array_key_exists('page_count', $data);
+        $pageCount = 0;
+        if ($hasPageCount) {
+            $postedPageCount = $data['page_count'];
+            $pageCount = ($postedPageCount === '' || $postedPageCount === null)
+                ? 0
+                : filter_var($postedPageCount, FILTER_VALIDATE_INT);
+            if (!is_int($pageCount) || $pageCount < 0) {
+                throw new IssueException('Page count must be a whole number.');
+            }
+        }
 
         $sets = [
             'publication_id = :publication_id',
@@ -102,6 +120,10 @@ final class Issues
             'is_special = :is_special',
             'title = :title',
         ];
+
+        if ($hasPageCount) {
+            $sets[] = 'page_count = :page_count';
+        }
 
         if ($cover !== null) {
             $sets[] = 'cover = :cover';
@@ -114,6 +136,9 @@ final class Issues
             $stmt = Db::pdo()->prepare($sql);
             self::bindFields($stmt, $v);
             $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+            if ($hasPageCount) {
+                $stmt->bindValue(':page_count', $pageCount, PDO::PARAM_INT);
+            }
             if ($cover !== null) {
                 self::bindCover($stmt, $cover);
             }

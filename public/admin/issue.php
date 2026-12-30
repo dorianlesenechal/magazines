@@ -37,6 +37,7 @@ $values = [
     'issue_date' => $issue['issue_date'],
     'is_special' => (bool) $issue['is_special'],
     'title' => $issue['title'],
+    'page_count' => $issue['page_count'],
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -68,6 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'issue_date' => is_string($_POST['issue_date'] ?? null) ? $_POST['issue_date'] : '',
             'is_special' => isset($_POST['is_special']),
             'title' => (string) ($_POST['title'] ?? ''),
+            'page_count' => (string) ($_POST['page_count'] ?? ''),
         ];
 
         if ($postedPeriodicity === 'monthly') {
@@ -123,6 +125,14 @@ $formAction = 'issue.php?id=' . (int) $issue['id'];
 
 // The month picker shows "YYYY-MM", derived from the stored ISO date.
 $editMonthValue = substr((string) $values['issue_date'], 0, 7);
+
+// The card's legend names the issue, the way the upload review card's
+// legend names the uploaded file. A blank posted title (failed save) falls
+// back to the stored one so the legend is never empty.
+$legendTitle = trim((string) $values['title']);
+if ($legendTitle === '') {
+    $legendTitle = (string) $issue['title'];
+}
 ?>
 <!doctype html>
 <html lang="en">
@@ -148,58 +158,82 @@ $editMonthValue = substr((string) $values['issue_date'], 0, 7);
     <form method="post" action="<?= e($formAction) ?>" enctype="multipart/form-data" class="form admin-panel admin-form">
         <?= Csrf::field() ?>
 
-        <label>
-            Publication
-            <select name="publication_id" id="issue-publication" required>
-                <option value="">Select a publication</option>
-                <?php foreach ($publications as $pub): ?>
-                    <option value="<?= (int) $pub['id'] ?>" data-periodicity="<?= e($pub['periodicity']) ?>"
-                        <?= (string) $values['publication_id'] === (string) $pub['id'] ? 'selected' : '' ?>>
-                        <?= e($pub['name']) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </label>
+        <?php // The edit form mirrors the upload review card (settings.php,
+              // Upload tab): same dashed card, same field order, same date
+              // controls with their grey format hints. The legend names the
+              // issue the way the card's legend names the uploaded file. ?>
+        <fieldset class="review-card">
+            <legend><?= e($legendTitle) ?></legend>
 
-        <label>
-            Issue number
-            <input type="text" name="issue_number" maxlength="64" required
-                   value="<?= e($values['issue_number']) ?>">
-        </label>
+            <label>
+                Publication
+                <select name="publication_id" id="issue-publication" required>
+                    <option value="">Choose…</option>
+                    <?php foreach ($publications as $pub): ?>
+                        <option value="<?= (int) $pub['id'] ?>" data-periodicity="<?= e($pub['periodicity']) ?>"
+                            <?= (string) $values['publication_id'] === (string) $pub['id'] ? 'selected' : '' ?>>
+                            <?= e($pub['name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
 
-        <label>
-            Issue date
-            <?php // `required` must only sit on visible controls: browsers block
-                  // submission over an invalid control they cannot focus — and show
-                  // no bubble for it — so a hidden required field would make the
-                  // save button appear dead. The script below keeps `required` in
-                  // step with `hidden` when the publication changes. ?>
-            <input type="month" id="issue-month" name="issue_month" value="<?= e($editMonthValue) ?>"
-                   <?= $selectedPeriodicity === 'monthly' ? ' required' : ' hidden' ?>>
-            <input type="date" id="issue-date" name="issue_date" value="<?= e($values['issue_date']) ?>"
-                   <?= $selectedPeriodicity === 'monthly' ? ' hidden' : ' required' ?>>
-        </label>
+            <label>
+                Issue number
+                <input type="text" name="issue_number" maxlength="64" required
+                       value="<?= e($values['issue_number']) ?>">
+            </label>
 
-        <label>
-            Title
-            <input type="text" name="title" maxlength="255"
-                   value="<?= e($values['title']) ?>"
-                   placeholder="<?= e($titlePlaceholder) ?>">
-        </label>
-        <p class="hint">Special issues can have their own title. Leave blank to use the default.</p>
+            <label>
+                Issue date
+                <?php // `required` must only sit on visible controls: browsers block
+                      // submission over an invalid control they cannot focus — and show
+                      // no bubble for it — so a hidden required field would make the
+                      // save button appear dead. The script below keeps `required` in
+                      // step with `hidden` when the publication changes.
+                      //
+                      // Native date/month inputs ignore the placeholder attribute, so
+                      // the expected format is a grey overlay hint inside each box
+                      // (shown only while the field is empty and unfocused); the
+                      // wrapper hides together with its input, so an empty one never
+                      // leaves a gap row in the label grid. ?>
+                <span class="date-hint-wrap"<?= $selectedPeriodicity === 'monthly' ? '' : ' hidden' ?>>
+                    <input type="month" id="issue-month" name="issue_month" value="<?= e($editMonthValue) ?>"
+                           <?= $selectedPeriodicity === 'monthly' ? ' required' : ' hidden' ?>>
+                    <span class="date-hint" aria-hidden="true">MM/YYYY</span>
+                </span>
+                <span class="date-hint-wrap"<?= $selectedPeriodicity === 'monthly' ? ' hidden' : '' ?>>
+                    <input type="date" id="issue-date" name="issue_date" value="<?= e($values['issue_date']) ?>"
+                           <?= $selectedPeriodicity === 'monthly' ? ' hidden' : ' required' ?>>
+                    <span class="date-hint" aria-hidden="true">DD/MM/YYYY</span>
+                </span>
+            </label>
 
-        <label class="checkbox">
-            <input type="checkbox" name="is_special" value="1" <?= $values['is_special'] ? 'checked' : '' ?>>
-            Special issue
-        </label>
+            <label>
+                Title
+                <input type="text" name="title" maxlength="255"
+                       value="<?= e($values['title']) ?>"
+                       placeholder="<?= e($titlePlaceholder) ?>">
+            </label>
 
-        <label>
-            Cover image (WebP or JPEG, resized to 400 px wide, max 150 KB)
-            <input type="file" name="cover" accept="image/webp,image/jpeg">
-        </label>
-        <?php if (!empty($issue['cover_mime'])): ?>
-            <p class="hint">A cover is stored. Upload a new file to replace it.</p>
-        <?php endif; ?>
+            <label>
+                Page count
+                <input type="number" min="0" name="page_count" value="<?= e($values['page_count']) ?>">
+            </label>
+
+            <label class="checkbox">
+                <input type="checkbox" name="is_special" value="1" <?= $values['is_special'] ? 'checked' : '' ?>>
+                Special issue
+            </label>
+
+            <label>
+                Cover image (WebP or JPEG, resized to 400 px wide, max 150 KB)
+                <input type="file" name="cover" accept="image/webp,image/jpeg">
+            </label>
+            <?php if (!empty($issue['cover_mime'])): ?>
+                <p class="hint">A cover is stored. Upload a new file to replace it.</p>
+            <?php endif; ?>
+        </fieldset>
 
         <p class="form-actions">
             <button type="submit" class="button-primary">Save changes</button>
@@ -220,6 +254,11 @@ $editMonthValue = substr((string) $values['issue_date'], 0, 7);
     const date = document.getElementById('issue-date');
     const month = document.getElementById('issue-month');
     if (!publication || !date || !month) return;
+    // The format hints live in wrappers around the inputs; a wrapper
+    // hides together with its input so the empty one leaves no gap row
+    // in the label grid.
+    const monthWrap = month.closest('.date-hint-wrap');
+    const dateWrap = date.closest('.date-hint-wrap');
     const updateDateInput = () => {
         // Monthly issues edit with a month picker (MM/YYYY); irregular ones
         // with a date input.
@@ -233,6 +272,8 @@ $editMonthValue = substr((string) $values['issue_date'], 0, 7);
         month.required = monthly;
         date.hidden = monthly;
         date.required = !monthly;
+        if (monthWrap) monthWrap.hidden = !monthly;
+        if (dateWrap) dateWrap.hidden = monthly;
     };
     publication.addEventListener('change', updateDateInput);
 })();

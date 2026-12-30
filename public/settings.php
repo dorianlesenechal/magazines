@@ -99,10 +99,26 @@ function saveReviewed(array $rows): array
         }
 
         if ($rowError === null) {
+            $warning = null;
             try {
-                // Covers are no longer extracted from uploads; the columns
-                // stay in the insert as NULL (the admin issue form still sets
-                // them when editing an issue).
+                // The cover was rendered client-side from the PDF's first
+                // page at upload time and validated by Uploads::store; it is
+                // re-encoded into the stored blob here. A failure only costs
+                // the cover — the issue itself still saves.
+                $cover = null;
+                $coverMime = null;
+                $coverBytes = $pending['cover'] ?? null;
+                if (is_string($coverBytes) && $coverBytes !== '') {
+                    try {
+                        $processed = Images::process($coverBytes);
+                        $cover = $processed['data'];
+                        $coverMime = $processed['mime'];
+                    } catch (RuntimeException $ex) {
+                        error_log('Cover processing failed for ' . $label . ': ' . $ex->getMessage());
+                        $warning = "{$label}: the issue was saved, but its cover could not be processed.";
+                    }
+                }
+
                 $insStmt->execute([
                     $publicationId,
                     $issueNumber,
@@ -111,12 +127,15 @@ function saveReviewed(array $rows): array
                     $title,
                     $pending['file'], // random file name, resolved inside storage/pdfs
                     $pageCount,
-                    null,
-                    null,
+                    $cover,
+                    $coverMime,
                 ]);
                 Uploads::forget($tempId);
                 unset($rowValues[$tempId]);
                 $saved++;
+                if ($warning !== null) {
+                    $errors[] = $warning;
+                }
                 continue;
             } catch (PDOException $ex) {
                 if ($ex->getCode() === '23000') {
@@ -635,7 +654,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // PDFs for review; 'issue_save' validates and inserts the reviewed rows.
     if (in_array($action, $uploadActions, true)) {
         if ($action === 'issue_upload') {
-            $result = Uploads::store($_FILES['pdfs'] ?? []);
+            // upload.js posts the client-rendered cover thumbnail with each
+            // file; a native (no-JS) form post carries no cover.
+            $result = Uploads::store($_FILES['pdfs'] ?? [], is_string($_POST['cover'] ?? null) ? $_POST['cover'] : '');
             $uploadErrors = $result['errors'];
         } elseif ($action === 'issue_save') {
             $rows = $_POST['issues'] ?? [];
@@ -927,7 +948,7 @@ Layout::head('Settings', $tab === 'upload' ? 'data-max-mb="' . $uploadMaxMb . '"
 <?php elseif ($tab === 'upload'): ?>
 <section class="settings-section" aria-labelledby="upload-heading">
     <h2 id="upload-heading">Upload issues</h2>
-    <p class="settings-help">Drop PDFs, review the rows, then save them into the library.</p>
+    <p class="settings-help">Drop PDFs, review the rows, then save them into the library. A cover thumbnail is generated from each PDF's first page.</p>
 
     <div id="upload-alert" class="alert" role="alert" <?= $uploadErrors === [] ? 'hidden' : '' ?>>
         <?php foreach ($uploadErrors as $error): ?>
@@ -1005,11 +1026,23 @@ Layout::head('Settings', $tab === 'upload' ? 'data-max-mb="' . $uploadMaxMb . '"
                           // submission over an invalid control they cannot focus — and show
                           // no bubble for it — so a hidden required field would make the
                           // save button appear dead. upload.js keeps `required` in step
-                          // with `hidden` when the publication changes. ?>
-                    <input type="month" class="review-issue-month" name="issues[<?= e($tempId) ?>][issue_month]"
-                           value="<?= e($v['issue_month']) ?>"<?= $reviewMonthly ? ' required' : ' hidden' ?>>
-                    <input type="date" class="review-issue-date" name="issues[<?= e($tempId) ?>][issue_date]"
-                           value="<?= e($v['issue_date']) ?>"<?= $reviewMonthly ? ' hidden' : ' required' ?>>
+                          // with `hidden` when the publication changes.
+                          //
+                          // Native date/month inputs ignore the placeholder attribute, so
+                          // the expected format is a grey overlay hint inside each box
+                          // (shown only while the field is empty and unfocused); the
+                          // wrapper hides together with its input, so an empty one never
+                          // leaves a gap row in the label grid. ?>
+                    <span class="date-hint-wrap">
+                        <input type="month" class="review-issue-month" name="issues[<?= e($tempId) ?>][issue_month]"
+                               value="<?= e($v['issue_month']) ?>"<?= $reviewMonthly ? ' required' : ' hidden' ?>>
+                        <span class="date-hint" aria-hidden="true">MM/YYYY</span>
+                    </span>
+                    <span class="date-hint-wrap">
+                        <input type="date" class="review-issue-date" name="issues[<?= e($tempId) ?>][issue_date]"
+                               value="<?= e($v['issue_date']) ?>"<?= $reviewMonthly ? ' hidden' : ' required' ?>>
+                        <span class="date-hint" aria-hidden="true">DD/MM/YYYY</span>
+                    </span>
                 </label>
 
                 <label>Title

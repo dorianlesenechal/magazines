@@ -1,11 +1,20 @@
 // Upload tab behaviour: drop-zone file handling, per-file rows with upload
-// progress, and the review form's periodicity-driven date controls. PDF.js is
-// no longer used here — metadata and covers are not read from the PDFs any
-// more; the admin fills the review rows by hand. Files are sent one per
-// request (see onSubmit) so each row can report its own progress. Every
-// queued row carries a × that drops the file, and a Cancel upload button
-// aborts the in-flight request and stops the batch, so a stuck or unwanted
-// file never traps the form.
+// progress, and the review form's periodicity-driven date controls. PDF.js
+// renders each PDF's first page into a cover thumbnail (client-side); the
+// other review fields are filled by hand. Files are sent one per request
+// (see onSubmit) so each row can report its own progress. Every queued row
+// carries a × that drops the file, and a Cancel upload button aborts the
+// in-flight request and stops the batch, so a stuck or unwanted file never
+// traps the form.
+
+// Keep the cover rendering on the same vendored PDF.js build as the reader
+// (public/assets/pdfjs/, served from this origin).
+import * as pdfjsLib from '../pdfjs/pdf.min.mjs';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+    '../pdfjs/pdf.worker.min.mjs',
+    import.meta.url
+).href;
 
 const MAX_FILES = 5;
 let selected = [];
@@ -136,6 +145,54 @@ function acceptFiles(list) {
 
 // ---------- Per-file upload ----------
 
+// Renders the PDF's first page to a JPEG data URL — the cover thumbnail the
+// server stores with the pending upload. Best-effort: any failure (a broken
+// PDF, a canvas that will not render, an encoder that cannot get under the
+// size cap) yields an empty string and the file uploads without a cover.
+async function readCover(file) {
+    let loadingTask = null;
+    try {
+        loadingTask = pdfjsLib.getDocument({
+            data: new Uint8Array(await file.arrayBuffer()),
+            isImageDecoderSupported: false,
+        });
+        const doc = await loadingTask.promise;
+        const page = await doc.getPage(1);
+        const baseViewport = page.getViewport({ scale: 1 });
+        // Same footprint the stored covers use: at most 400 px wide, JPEG
+        // quality 0.65, retried at smaller scales until the data URL fits
+        // under the 200 KB cap the server comfortably accepts.
+        let scale = Math.min(400 / baseViewport.width, 1200 / baseViewport.height);
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Canvas rendering is unavailable.');
+
+        for (let attempt = 0; attempt < 4; attempt++) {
+            const viewport = page.getViewport({ scale });
+            canvas.width = Math.max(1, Math.floor(viewport.width));
+            canvas.height = Math.max(1, Math.floor(viewport.height));
+            context.fillStyle = '#fff';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            await page.render({ canvasContext: context, viewport }).promise;
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+            if (dataUrl.length <= 200 * 1024) {
+                canvas.width = 0;
+                canvas.height = 0;
+                return dataUrl;
+            }
+            scale *= 0.75;
+        }
+        canvas.width = 0;
+        canvas.height = 0;
+        return '';
+    } catch (err) {
+        console.warn(`Cover unavailable for ${file.name}`, err);
+        return '';
+    } finally {
+        if (loadingTask) await loadingTask.destroy();
+    }
+}
+
 /** Per-file error messages the server renders into an upload response. */
 function extractAlertErrors(html) {
     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -148,9 +205,10 @@ function extractAlertErrors(html) {
  * POST one file as its own issue_upload request and resolve with the parsed
  * response. XMLHttpRequest rather than fetch so the row can report upload
  * progress; the file travels as pdfs[] so the server sees the same array
- * shape a multi-file form post would produce.
+ * shape a multi-file form post would produce. The cover thumbnail rendered
+ * by readCover travels alongside as `cover` ('' when unavailable).
  */
-function uploadFile(url, csrf, file, row) {
+function uploadFile(url, csrf, file, row, cover = '') {
     return new Promise((resolve) => {
         const xhr = new XMLHttpRequest();
         activeXhr = xhr;
@@ -158,6 +216,7 @@ function uploadFile(url, csrf, file, row) {
         body.append('action', 'issue_upload');
         body.append('_csrf', csrf);
         body.append('pdfs[]', file, file.name);
+        body.append('cover', cover);
 
         const bar = row?.querySelector('.upload-file__bar');
         const pct = row?.querySelector('.upload-file__pct');
@@ -244,12 +303,24 @@ async function onSubmit(event) {
         // carries all review forms; the earlier responses are only mined for
         // their error messages.
         for (let index = 0; index < selected.length; index += 1) {
-            const row = list?.querySelector(`.upload-file[data-index="${index}"]`);
-            const result = await uploadFile(url, csrf, selected[index], row);
+            // The cover renders before the request starts, so a cancelled
+            // batch never pays for the remaining files' covers.
+            const cover = await readCover(selected[index]);
+            let result;
+            if (uploadCancelled) {
+                // Cancel landed mid-render: no request was made, so the
+                // abort handler's message does not exist — add it here.
+                result = { ok: false, html: null, errors: [`Upload of ${selected[index].name} was cancelled.`] };
+            } else {
+                const row = list?.querySelector(`.upload-file[data-index="${index}"]`);
+                result = await uploadFile(url, csrf, selected[index], row, cover);
+            }
             errors.push(...result.errors);
             if (result.html !== null) lastHtml = result.html;
             // Cancel upload: stop before the next file starts. The abort
-            // handler has already added the "was cancelled" message.
+            // handler has already added the "was cancelled" message — or,
+            // when the cancel landed during the cover render, the synthetic
+            // result above did.
             if (uploadCancelled) {
                 const remaining = selected.length - index - 1;
                 if (remaining > 0) {
@@ -289,6 +360,11 @@ function initReviewForms() {
         const month = fieldset?.querySelector('.review-issue-month');
         const date = fieldset?.querySelector('.review-issue-date');
         if (!month || !date) return;
+        // The format hints live in wrappers around the inputs; a wrapper
+        // hides together with its input so the empty one leaves no gap row
+        // in the label grid.
+        const monthWrap = month.closest('.date-hint-wrap');
+        const dateWrap = date.closest('.date-hint-wrap');
         const syncDateInput = () => {
             // Monthly issues edit with a month picker (MM/YYYY); irregular
             // ones with a date input (same pattern as the admin issue form).
@@ -302,6 +378,8 @@ function initReviewForms() {
             const monthly = publication.selectedOptions[0]?.dataset.periodicity === 'monthly';
             month.hidden = !monthly;
             month.required = monthly;
+            if (monthWrap) monthWrap.hidden = !monthly;
+            if (dateWrap) dateWrap.hidden = monthly;
             date.hidden = monthly;
             date.required = !monthly;
         };

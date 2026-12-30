@@ -27,12 +27,16 @@ final class Uploads
      * Validates and stores up to MAX_FILES PDFs. Returns one temp id per stored file.
      *
      * No metadata is collected with the files any more: the review form is
-     * filled in by hand (see the Upload tab in settings.php).
+     * filled in by hand (see the Upload tab in settings.php). The one
+     * exception is the cover thumbnail: upload.js renders each PDF's first
+     * page client-side and posts it as a JPEG data URL, validated here and
+     * kept with the pending entry until the review is saved.
      *
      * @param array{name?: mixed, tmp_name?: mixed, error?: mixed, size?: mixed} $files $_FILES['pdfs']
+     * @param string $coverDataUrl Cover data URL posted with the request ('' when absent)
      * @return array{items: list<array{index:int,temp_id:string,name:string}>, errors: list<string>}
      */
-    public static function store(array $files): array
+    public static function store(array $files, string $coverDataUrl = ''): array
     {
         $names = is_array($files['name'] ?? null) ? $files['name'] : [];
 
@@ -49,6 +53,11 @@ final class Uploads
         if (count($indexes) > self::MAX_FILES) {
             return ['items' => [], 'errors' => ['You can upload at most ' . self::MAX_FILES . ' files at once.']];
         }
+
+        // A cover belongs to one specific PDF, and upload.js sends one file
+        // per request — a cover posted alongside several files cannot be
+        // matched to any of them, so it is dropped.
+        $cover = count($indexes) === 1 ? self::decodeCover($coverDataUrl) : null;
 
         $dir = self::storageDir();
         if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
@@ -99,6 +108,9 @@ final class Uploads
                 // Best-effort page count for the review form's prefilled
                 // field; null leaves it blank for manual entry.
                 'page_count' => self::pdfPageCount($dest),
+                // Validated JPEG bytes of the client-rendered cover, or
+                // null; saveReviewed re-encodes them into the stored blob.
+                'cover' => $cover,
                 'created_at' => time(),
             ];
 
@@ -135,6 +147,35 @@ final class Uploads
         fclose($fh);
 
         return $magic === self::PDF_MAGIC ? null : 'signature';
+    }
+
+    /** Longest cover data URL accepted from the client (base64 inflates ~4:3). */
+    private const COVER_MAX_DATA_URL = 300 * 1024;
+
+    /** Longest decoded cover kept in the session; Images::process re-encodes it later. */
+    private const COVER_MAX_BYTES = 220 * 1024;
+
+    /**
+     * Validates the cover data URL posted by upload.js and returns its
+     * decoded JPEG bytes, or null when the payload is absent, malformed,
+     * oversized, or not a JPEG. The URL comes from canvas.toDataURL
+     * ('image/jpeg'); anything else is treated as absent rather than trusted.
+     */
+    private static function decodeCover(string $dataUrl): ?string
+    {
+        $prefix = 'data:image/jpeg;base64,';
+        if ($dataUrl === '' || !str_starts_with($dataUrl, $prefix)) {
+            return null;
+        }
+        if (strlen($dataUrl) > self::COVER_MAX_DATA_URL) {
+            return null;
+        }
+        $bytes = base64_decode(substr($dataUrl, strlen($prefix)), true);
+        if ($bytes === false || $bytes === '' || strlen($bytes) > self::COVER_MAX_BYTES) {
+            return null;
+        }
+        // JPEG start-of-image marker; the canvas encoder always emits it.
+        return str_starts_with($bytes, "\xFF\xD8\xFF") ? $bytes : null;
     }
 
     /** Read chunk for pdfPageCount's streaming scan. */
