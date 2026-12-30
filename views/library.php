@@ -28,7 +28,12 @@ $appUrl = static fn(string $path): string => $basePath . '/' . ltrim($path, '/')
     <div>
         <h1 class="page-title">Library</h1>
     </div>
-    <span class="library-count"><?= count($issues) ?> issues</span>
+    <?php if (!empty($isAdmin)): ?>
+        <a class="btn btn--icon" href="<?= $e($appUrl('/settings.php?tab=upload')) ?>"
+           aria-label="Upload issue" title="Upload issue">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </a>
+    <?php endif; ?>
 </section>
 
 <?php
@@ -42,24 +47,27 @@ $viewParams = array_filter([
 ?>
 <nav class="library-view-toggle" aria-label="Issue display">
     <?php if ($issues !== []): ?>
-        <a class="btn<?= $view === 'grid' ? ' btn-primary' : ' btn--ghost' ?>"
-           href="?<?= $e(http_build_query($viewParams + ['view' => 'grid'])) ?>"
-           aria-current="<?= $view === 'grid' ? 'page' : 'false' ?>">Grid</a>
-        <a class="btn<?= $view === 'list' ? ' btn-primary' : ' btn--ghost' ?>"
-           href="?<?= $e(http_build_query($viewParams + ['view' => 'list'])) ?>"
-           aria-current="<?= $view === 'list' ? 'page' : 'false' ?>">List</a>
+        <div class="view-slider<?= $view === 'list' ? ' view-slider--list' : '' ?>">
+            <span class="view-slider__thumb" aria-hidden="true"></span>
+            <a class="view-slider__option"
+               href="?<?= $e(http_build_query($viewParams + ['view' => 'grid'])) ?>"
+               aria-label="Grid view"
+               aria-current="<?= $view === 'grid' ? 'page' : 'false' ?>">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            </a>
+            <a class="view-slider__option"
+               href="?<?= $e(http_build_query($viewParams + ['view' => 'list'])) ?>"
+               aria-label="List view"
+               aria-current="<?= $view === 'list' ? 'page' : 'false' ?>">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            </a>
+        </div>
     <?php endif; ?>
     <button class="btn btn--ghost library-filter-toggle" type="button"
             data-filter-toggle aria-expanded="false" aria-controls="library-filters"
             aria-label="Filters">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>
     </button>
-    <?php if (!empty($isAdmin)): ?>
-        <a class="btn btn--icon" href="<?= $e($appUrl('/settings.php?tab=upload')) ?>"
-           aria-label="Upload issue" title="Upload issue">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        </a>
-    <?php endif; ?>
 </nav>
 
 <form class="filters admin-panel" id="library-filters" method="get" hidden>

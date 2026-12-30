@@ -1387,11 +1387,6 @@ button {
   font-weight: var(--weight-bold);
 }
 
-.library-count {
-  color: var(--color-label-secondary);
-  font-size: var(--text-subhead);
-}
-
 /* Columns are capped at 12rem — the widest the 75% "Continue reading"
    slides get — so these cards never outgrow them on narrow screens. */
 .library-grid {
@@ -1399,11 +1394,70 @@ button {
   gap: var(--space-6) var(--space-5);
 }
 
+/* Toolbar row above the grid, laid out like the publications admin
+   toolbar: controls on the left, wrapping on narrow screens, and the
+   same spacing below. */
 .library-view-toggle {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+/* Grid/List view slider: a two-position track whose thumb sits under the
+   active option. The library toolbar and the admin publications toolbar
+   share it; a server-rendered modifier moves the thumb, so no JS is needed.
+   Options are icon-only (.icon) and carry aria-labels; the global
+   :focus-visible ring covers keyboard focus. */
+.view-slider {
+  position: relative;
+  display: inline-flex;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--color-fill);
+}
+
+.view-slider__thumb {
+  position: absolute;
+  inset-block: var(--space-1);
+  inset-inline-start: var(--space-1);
+  /* Half the track's padding box minus the padding — exactly one option
+     wide, so translateX(100%) lands the thumb on the second option. */
+  inline-size: calc(50% - var(--space-1));
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.06);
+  transition: transform 180ms ease;
+}
+
+.view-slider--list .view-slider__thumb {
+  transform: translateX(100%);
+}
+
+.view-slider__option {
+  position: relative; /* paint above the thumb */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 3rem;
+  min-block-size: 2.75rem; /* 44px touch target */
+  border-radius: var(--radius-sm);
+  color: var(--color-label-secondary);
+  text-decoration: none;
+  transition: color 180ms ease;
+}
+
+.view-slider__option:hover,
+.view-slider__option[aria-current="page"] {
+  color: var(--color-label);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-slider__thumb,
+  .view-slider__option {
+    transition: none;
+  }
 }
 
 /* Round funnel button beside the Grid/List toggle: shows or hides the
@@ -1414,7 +1468,7 @@ button {
   border-radius: 50%;
 }
 
-/* Open state mirrors the solid Grid/List active buttons; the extra .btn
+/* Open state paints the solid button surface; the extra .btn
    class out-specifies .btn--ghost:hover so the solid look survives hover. */
 .btn.library-filter-toggle[aria-expanded="true"] {
   border-color: transparent;

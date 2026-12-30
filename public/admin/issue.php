@@ -259,6 +259,15 @@ if ($legendTitle === '') {
     // in the label grid.
     const monthWrap = month.closest('.date-hint-wrap');
     const dateWrap = date.closest('.date-hint-wrap');
+    // Browsers without month pickers (Firefox) degrade the month control to
+    // a plain text field showing the raw "YYYY-MM" value; present it as
+    // MM/YYYY — the format the hint advertises and the server parses — so
+    // the box never reads as a different date format than it saves.
+    const monthPickerProbe = document.createElement('input');
+    monthPickerProbe.type = 'month';
+    if (monthPickerProbe.type !== 'month' && /^\d{4}-\d{2}$/.test(month.value)) {
+        month.value = month.value.slice(5) + '/' + month.value.slice(0, 4);
+    }
     const updateDateInput = () => {
         // Monthly issues edit with a month picker (MM/YYYY); irregular ones
         // with a date input.

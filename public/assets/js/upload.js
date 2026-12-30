@@ -355,11 +355,24 @@ async function onSubmit(event) {
 // ---------- Review forms ----------
 
 function initReviewForms() {
+    // Browsers without month pickers (Firefox) degrade the month control to
+    // a plain text field showing the raw "YYYY-MM" value; present it as
+    // MM/YYYY — the format the hint advertises and the server parses — so
+    // the box never reads as a different date format than it saves. The
+    // admin issue form applies the same handling.
+    const monthPickerProbe = document.createElement('input');
+    monthPickerProbe.type = 'month';
+    const showAsMonthYear = (input) => {
+        if (monthPickerProbe.type === 'month') return;
+        if (!/^\d{4}-\d{2}$/.test(input.value)) return;
+        input.value = input.value.slice(5) + '/' + input.value.slice(0, 4);
+    };
     document.querySelectorAll('.review-publication').forEach((publication) => {
         const fieldset = publication.closest('fieldset');
         const month = fieldset?.querySelector('.review-issue-month');
         const date = fieldset?.querySelector('.review-issue-date');
         if (!month || !date) return;
+        showAsMonthYear(month);
         // The format hints live in wrappers around the inputs; a wrapper
         // hides together with its input so the empty one leaves no gap row
         // in the label grid.

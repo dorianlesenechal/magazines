@@ -149,12 +149,17 @@ $currentLogo = ($action === 'form' && $formId > 0) ? Publications::logo($formId)
     <?php if ($action === 'list' && $publications !== []): ?>
         <div class="admin-toolbar">
             <nav class="admin-view-toggle" aria-label="Publication display">
-                <a class="btn<?= $view === 'grid' ? ' btn-primary' : ' btn--ghost' ?>"
-                   href="?view=grid"
-                   aria-current="<?= $view === 'grid' ? 'page' : 'false' ?>">Grid</a>
-                <a class="btn<?= $view === 'table' ? ' btn-primary' : ' btn--ghost' ?>"
-                   href="?view=table"
-                   aria-current="<?= $view === 'table' ? 'page' : 'false' ?>">Table</a>
+                <div class="view-slider<?= $view === 'table' ? ' view-slider--list' : '' ?>">
+                    <span class="view-slider__thumb" aria-hidden="true"></span>
+                    <a class="view-slider__option" href="?view=grid" aria-label="Grid view"
+                       aria-current="<?= $view === 'grid' ? 'page' : 'false' ?>">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                    </a>
+                    <a class="view-slider__option" href="?view=table" aria-label="List view"
+                       aria-current="<?= $view === 'table' ? 'page' : 'false' ?>">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                    </a>
+                </div>
             </nav>
         </div>
 

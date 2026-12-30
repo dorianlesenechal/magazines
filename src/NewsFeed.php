@@ -251,7 +251,7 @@ final class NewsFeed
      */
     private static function parseEntry(SimpleXMLElement $node): ?array
     {
-        $title = mb_substr(self::oneLine((string) $node->title), 0, 300);
+        $title = mb_substr(self::oneLine(self::decodeEntities((string) $node->title)), 0, 300);
         $link = self::entryLink($node);
         if ($title === '' || $link === '') {
             return null;
@@ -259,6 +259,10 @@ final class NewsFeed
 
         // Abstract: RSS <description>, Atom <summary> then <content>. The
         // raw HTML is kept aside because the cover-image scan needs it.
+        // Entity references are decoded first: CDATA-wrapped descriptions
+        // (and twice-escaped ones) reach the parser as literal "&#233;"
+        // text that would show on the card, and decoding lets strip_tags
+        // remove markup the feed escaped.
         $rawAbstract = '';
         foreach (['description', 'summary', 'content'] as $field) {
             if (!isset($node->{$field})) {
@@ -266,7 +270,7 @@ final class NewsFeed
             }
             $raw = (string) $node->{$field};
             if (trim($raw) !== '') {
-                $rawAbstract = $raw;
+                $rawAbstract = self::decodeEntities($raw);
                 break;
             }
         }
@@ -313,6 +317,17 @@ final class NewsFeed
     private static function oneLine(string $text): string
     {
         return trim((string) preg_replace('/\s+/u', ' ', $text));
+    }
+
+    /**
+     * Decodes HTML entity references the XML parser leaves literal: CDATA
+     * sections are character data, and a twice-escaped description hands
+     * back "&lt;p&gt;"-style text. Decoding before strip_tags/oneLine keeps
+     * the card showing the characters the feed meant, never the references.
+     */
+    private static function decodeEntities(string $text): string
+    {
+        return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     /**
@@ -405,14 +420,17 @@ final class NewsFeed
                 continue;
             }
             $link = self::safeUrl((string) ($entry['link'] ?? ''));
-            $title = self::oneLine((string) ($entry['title'] ?? ''));
+            // Decoded here as well: caches written before the parser decoded
+            // entities still hold literal "&#233;" text, and a read repairs
+            // them without waiting for the next feed refresh.
+            $title = self::oneLine(self::decodeEntities((string) ($entry['title'] ?? '')));
             if ($link === '' || $title === '') {
                 continue;
             }
             $entries[] = [
                 'title'    => mb_substr($title, 0, 300),
                 'link'     => $link,
-                'abstract' => mb_substr(self::oneLine((string) ($entry['abstract'] ?? '')), 0, 500),
+                'abstract' => mb_substr(self::oneLine(self::decodeEntities((string) ($entry['abstract'] ?? ''))), 0, 500),
                 'site'     => self::oneLine((string) ($entry['site'] ?? '')),
                 'image'    => self::safeUrl((string) ($entry['image'] ?? '')),
             ];

@@ -39,6 +39,45 @@ final class NewsFeedTest extends TestCase
         self::assertSame('https://example.org/cover.jpg', $entries[1]['image']);
     }
 
+    public function testDecodesEntitiesThatSurviveXmlParsing(): void
+    {
+        $xml = <<<XML
+        <?xml version="1.0"?>
+        <rss version="2.0"><channel>
+          <item>
+            <title><![CDATA[C&#233;sar's café]]></title>
+            <link>https://example.org/cdata</link>
+            <description><![CDATA[<p>Un café &#233;nergique &amp; un &lt;b&gt;mot&lt;/b&gt;.</p>]]></description>
+          </item>
+          <item>
+            <title>Double-escaped HTML</title>
+            <link>https://example.org/double</link>
+            <description>&amp;lt;p&amp;gt;C&amp;#233;sar&amp;lt;/p&amp;gt;</description>
+          </item>
+          <item>
+            <title>Ampersands survive</title>
+            <link>https://example.org/amp</link>
+            <description>Fish &amp; chips &amp; cash</description>
+          </item>
+        </channel></rss>
+        XML;
+
+        $entries = NewsFeed::parseFeed($xml);
+
+        self::assertCount(3, $entries);
+        // No pubDate on the items, so document order is kept.
+        // CDATA content is character data: the XML parser never decodes it.
+        self::assertSame('César\'s café', $entries[0]['title']);
+        self::assertSame('Un café énergique & un mot.', $entries[0]['abstract']);
+        // A twice-escaped description decodes to real markup, which strip_tags then removes.
+        self::assertSame('César', $entries[1]['abstract']);
+        // A plain & needs no decoding and must not be touched.
+        self::assertSame('Fish & chips & cash', $entries[2]['abstract']);
+        // No literal entity text may reach a card.
+        self::assertFalse(str_contains($entries[0]['abstract'], '&#'));
+        self::assertFalse(str_contains($entries[1]['abstract'], '&#'));
+    }
+
     public function testParsesAtomEntriesPreferingAlternateLinks(): void
     {
         $xml = <<<XML
